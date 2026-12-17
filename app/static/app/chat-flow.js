@@ -13,14 +13,15 @@
 // "stop" and "Look at something specific…" focuses the composer, whose next text is the
 // message. A settled reply ends with the follow-up chips instead.
 //
-// ctx = {thread: #thread-col, shell, composer, home?}. One chat is open at a time;
-// leaveChat() makes every pending callback a no-op.
+// The pinned indicator row (spec 4.5) shows the latest reply's three indicators, as it does
+// for a staged check. ctx = {thread: #thread-col, shell, composer, home?}. One chat is open
+// at a time; leaveChat() clears the pinned row and makes every pending callback a no-op.
 
 import * as api from "./api.js";
 import { FOLLOW_UPS, cleanMarkdown, messageActions } from "./actions.js";
 import { asst, fullReport, reconcile, scrollToTop, userMsg } from "./check-flow.js";
 import { esc, icon, verdictGlyph, BANDS } from "./glyphs.js";
-import { indicatorCards, REC_COPY, SEPARATE_NOTE } from "./indicators-view.js";
+import { compactRow, indicatorCards, REC_COPY, SEPARATE_NOTE } from "./indicators-view.js";
 import { evidenceCards, sourcePills, todoList } from "./sections-view.js";
 
 const REPLY = { dig: "Yes, dig deeper", wrap: "No, wrap up now", custom: "Look at something specific…" };
@@ -33,6 +34,8 @@ const WAITING = "Looking into it. This can take a minute or two.";
 const WAIT_TITLE = "Please wait for the answer";
 const OFFLINE = "We couldn't reach the server. Check your connection and try again.";
 const SCREENSHOTS_ONLY = "(screenshots only)";            // what the server stores for an image-only turn
+
+const PHONE = globalThis.matchMedia?.("(max-width: 767.98px)");
 
 let session = null;
 
@@ -76,14 +79,17 @@ function verdictBlock(ind, phase) {
 
 /**
  * "Your call: dig deeper?" under a reply that is not settled. Open: the replies are live
- * and the recommended one is primary (none when ripeness was not reported: never guessed).
- * Past: they are disabled and the one that was chosen is marked.
+ * and the recommended one is primary. Past: they are disabled and the one that was chosen
+ * is marked.
  */
 function callBlock(id, ind, { open, chosen }) {
+  // the same rule as the check gates (indicators-view gateCard): the primary reply follows
+  // the server's `recommend`; the §5.4 sentence needs a reported ripeness it agrees with
   const lvl = ind?.ripeness?.level ?? null;
-  const rec = lvl === "high" || lvl === "medium" ? "dig" : null;
+  const rec = lvl === "low" || ind?.recommend === "wrap" ? "wrap" : "dig";
   const tag = lvl === "medium" ? "Optional" : "Recommended";
-  const why = rec ? `<p class="why-rec">${REC_COPY[lvl]}</p>` : "";
+  const agrees = lvl === "medium" || (lvl === "low" && rec === "wrap") || (lvl === "high" && rec === "dig");
+  const why = lvl && agrees ? `<p class="why-rec">${REC_COPY[lvl]}</p>` : "";
   const btn = (kind) => {
     const pri = open && kind === rec;
     const mine = !open && chosen === kind;
@@ -188,6 +194,7 @@ function render(s) {
 
   const added = reconcile(s, segs);
   mountSlots(s);
+  renderPin(s);
   s.ctx.shell.setTitle(s.messages.length || s.turn ? titleOf(s) : null);
   const state = s.turn?.status === "sending" ? "running" : "idle";
   if (state !== s.composerState) {
@@ -196,6 +203,26 @@ function render(s) {
     else s.ctx.composer.setRunning(false);
   }
   return added;
+}
+
+/**
+ * The pinned row: the indicators of the latest reply that reports any (a prose follow-up
+ * keeps the row of the answer it follows up), provisional until the skill settles.
+ */
+function renderPin(s) {
+  if (!s?.alive) return;
+  const shell = s.ctx.shell;
+  let latest = null;
+  for (let i = s.messages.length - 1; i >= 0 && !latest; i -= 1) {
+    const m = s.messages[i];
+    if (m.role === "assistant" && hasIndicators(m.indicators)) latest = m;
+  }
+  if (!latest || document.documentElement.dataset.layout === "report") {
+    shell.setPinned(null);
+    return;
+  }
+  const phase = !isSkill(s.mode) || isSettled(latest) ? "final" : "gate";
+  shell.setPinned(compactRow(latest.indicators, { phase, compact: Boolean(PHONE?.matches) }));
 }
 
 /** Message actions under each reply (once per slot; a rebuilt message gets a fresh slot). */
@@ -310,9 +337,17 @@ function begin(ctx, { cid = null, mode = null } = {}) {
 
 /** Stop following the open chat (pending callbacks become no-ops). */
 export function leaveChat() {
-  if (session) session.alive = false;
+  if (session) {
+    session.alive = false;
+    session.ctx.shell.setPinned(null);
+  }
   session = null;
 }
+
+// The pinned row follows the viewport width and the view (it is hidden in Report).
+PHONE?.addEventListener?.("change", () => renderPin(session));
+new MutationObserver(() => renderPin(session))
+  .observe(document.documentElement, { attributes: true, attributeFilter: ["data-layout"] });
 
 /**
  * Open a chat in ctx.thread. With `conversationId`, load the stored conversation (its own

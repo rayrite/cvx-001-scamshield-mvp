@@ -30,6 +30,8 @@ export function cleanMarkdown(text) {
 /**
  * Markdown as plain sentences: no markers, link text only (or "text (url)" with
  * `urls`), no citation numbers. What a speech synthesizer should read.
+ * No lookbehind in any pattern: Safari before 16.4 cannot parse it, and an unparseable
+ * regex literal would stop this module (and so the whole app) from loading.
  */
 export function plainText(md, { urls = false } = {}) {
   return cleanMarkdown(md)
@@ -37,12 +39,12 @@ export function plainText(md, { urls = false } = {}) {
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/\[([^\]]+)\]\(((?:[^\s()]|\([^\s()]*\))+)(?:\s+"[^"]*")?\)/g, (_, label, url) =>
       (urls && /^https?:\/\//i.test(url) ? `${label} (${url})` : label))
-    .replace(/(?<![\w\]])\[\d{1,3}\](?!\()/g, "")
+    .replace(/(^|[^\w\]])\[\d{1,3}\](?!\()/g, "$1")
     .replace(/^\s{0,3}#{1,6}\s+/gm, "")
     .replace(/^\s{0,3}>\s?/gm, "")
     .replace(/^\s*[-*+]\s+/gm, "- ")
     .replace(/(\*\*|__)(.+?)\1/g, "$2")
-    .replace(/(?<![\w*])[*_]([^\s*_](?:[^*_]*?[^\s*_])?)[*_](?![\w*])/g, "$1")
+    .replace(/(^|[^\w*])[*_]([^\s*_](?:[^*_]*?[^\s*_])?)[*_](?![\w*])/g, "$1$2")
     .replace(/`([^`\n]+)`/g, "$1")
     .replace(/[ \t]+\n/g, "\n")
     .replace(/\n{3,}/g, "\n\n")

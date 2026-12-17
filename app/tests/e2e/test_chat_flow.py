@@ -54,11 +54,21 @@ def history_item(indicators, **kw):
             "indicators": indicators, **kw}
 
 
-def indicators(conf="high", ripe="low", band="red"):
+def indicators(conf="high", ripe="low", band="red", recommend="wrap"):
     return {"verdict": {"band": band, "label": "x", "rubric": "x"},
             "confidence": {"level": conf, "basis": None},
             "ripeness": {"level": ripe, "basis": None, "score": None},
-            "final": True, "recommend": "wrap"}
+            "final": True, "recommend": recommend}
+
+
+def mock_conversation(page, cid, mode, ind, content="Reply text"):
+    """Serve a stored conversation (one question, one answer with `ind`) as the server would."""
+    conv = {"id": cid, "mode": mode, "title": "Acme Corp", "messages": [
+        {"role": "user", "content": "Acme Corp", "ts": "2026-12-17T10:00:00+00:00"},
+        {"role": "assistant", "content": content, "ts": "2026-12-17T10:00:05+00:00", "indicators": ind,
+         "sections": {"against": [], "for": [], "todo": [], "sources": [], "rest": content}}]}
+    page.route(re.compile(rf"/api/conversations/{cid}$"), lambda r: r.fulfill(
+        status=200, content_type="application/json", body=json.dumps(conv)))
 
 
 # ---------------------------------------------------------------- chat skills
@@ -82,14 +92,62 @@ def test_chat_skill_reply_without_ripeness(page, server_url):
     expect(page.locator("#title")).to_have_text("Acme Corp")
     expect(page.get_by_role("button", name="Send")).to_be_enabled()
 
-    # no recommendation when ripeness is not reported
+    # ripeness is not reported: the primary reply follows the server's `recommend` (dig), with
+    # the Recommended tag, but the §5.4 sentence is left out (it needs a reported ripeness)
     call = reply.locator(".chat-call")
     expect(call.get_by_role("heading", name="Your call: dig deeper?")).to_be_visible()
-    expect(call.locator(".reply.pri")).to_have_count(0)
+    expect(call.locator(".reply.pri")).to_have_count(1)
+    expect(call.locator(".reply.pri")).to_contain_text("Yes, dig deeper")
+    expect(call.locator(".reply.pri .rec")).to_have_text("Recommended")
+    expect(call.locator(".why-rec")).to_have_count(0)
     for name in ("Yes, dig deeper", "No, wrap up now", "Look at something specific…"):
         expect(call.get_by_role("button", name=name)).to_be_enabled()
     # the demo reply has no section headings, so the whole text sits open under "Full report"
     expect(reply.locator("details.full[open]")).to_contain_text("Provisional verdict")
+
+
+def test_chat_pins_the_indicators(page, server_url):
+    """Spec 4.5 for a chat: the latest reply's three indicators stay under the header."""
+    open_app(page, server_url)
+    expect(page.locator("#pin")).to_be_hidden()
+    start_chat(page, "Acme Corp", "skill:corpcheck")
+    pin = page.locator("#pin")
+    expect(pin).to_be_visible()
+    verdict = pin.locator(".ipill[data-kind=verdict]")
+    expect(verdict.locator('svg[aria-label="Several red flags"]')).to_have_count(1)    # icon-only on a phone
+    expect(pin.locator(".ipill[data-kind=confidence]")).to_contain_text("Sure")
+    expect(pin.locator(".ipill[data-kind=confidence]")).to_contain_text("Medium")
+    expect(pin.locator(".ipill[data-kind=ripeness]")).to_contain_text("Not reported")
+    expect(pin).not_to_contain_text("Jump to answer")
+
+    # a later reply that reports nothing keeps the row of the answer it follows up
+    page.get_by_role("button", name="Yes, dig deeper").click()
+    expect(page.locator("#thread-col .msg.asst")).to_have_count(2)
+    expect(pin.locator(".ipill[data-kind=confidence]")).to_contain_text("Medium")
+
+    # leaving the conversation clears it
+    page.get_by_role("button", name="New check").first.click()
+    expect(page.locator("#empty")).to_be_visible()
+    expect(pin).to_be_hidden()
+
+
+def test_chat_pin_on_a_wide_screen_is_provisional_until_settled(page, server_url):
+    page.set_viewport_size(DESKTOP)
+    open_app(page, server_url)
+    start_chat(page, "Acme Corp", "skill:corpcheck")
+    pin = page.locator("#pin")
+    expect(pin.locator(".ipill[data-kind=verdict]")).to_contain_text("Several red flags")
+    expect(pin.locator(".ipill[data-kind=confidence]")).to_contain_text("How sure:")
+    expect(pin.locator(".sofar")).to_have_count(3)                    # a skill reply that is not settled
+
+    # settled (ripeness Low) or a quick check (a single pass): final, so no SO FAR tags
+    for cid, mode, ripe in (("c_0000aa01", "skill:corpcheck", "low"), ("c_0000aa02", "quick:scamshield", "high")):
+        mock_conversation(page, cid, mode, indicators("high", ripe, "red"))
+        page.goto(f"{server_url}/app?c=chat:{cid}", wait_until="domcontentloaded")
+        page.wait_for_function("document.documentElement.dataset.ready === '1'")
+        expect(pin.locator(".ipill[data-kind=verdict]")).to_contain_text("Likely a scam")
+        expect(pin.locator(".sofar")).to_have_count(0)
+        page.unroute(re.compile(rf"/api/conversations/{cid}$"))
 
 
 def test_chat_go_sends_go(page, server_url):
@@ -139,6 +197,47 @@ def test_composer_waits_while_a_reply_is_coming(page, server_url):
     expect(thread.locator(".v-card h3")).to_have_text("Several red flags")
     expect(page.get_by_role("button", name="Send")).to_be_enabled()
     expect(page.locator("#composer-input")).to_have_value("a second thought")     # kept, not lost
+
+
+def _open_mocked(page, server_url, cid, ind):
+    mock_conversation(page, cid, "skill:corpcheck", ind)
+    page.goto(f"{server_url}/app?c=chat:{cid}", wait_until="domcontentloaded")
+    page.wait_for_function("document.documentElement.dataset.ready === '1'")
+    return page.locator("#thread-col .chat-call:not(.past)")
+
+
+def test_decision_card_follows_ripeness(page, server_url):
+    """Medium: Optional + the medium sentence. High: Recommended + the high sentence."""
+    medium = "Either choice is reasonable: one loose end is left, but the picture is fairly clear."
+    high = "We suggest digging deeper: there are open threads likely to change or firm up the answer."
+    for n, (ripe, tag, sentence) in enumerate((("medium", "Optional", medium), ("high", "Recommended", high))):
+        call = _open_mocked(page, server_url, f"c_0000bb0{n}", indicators("medium", ripe, "orange", "dig"))
+        expect(call.locator(".why-rec")).to_have_text(sentence)
+        expect(call.locator(".reply.pri")).to_have_count(1)
+        expect(call.locator(".reply.pri")).to_contain_text("Yes, dig deeper")
+        expect(call.locator(".reply.pri .rec")).to_have_text(tag)
+        expect(call.get_by_role("button", name="No, wrap up now")).not_to_have_class(re.compile("pri"))
+
+
+def test_decision_card_follows_recommend_without_ripeness(page, server_url):
+    """Ripeness not reported: `recommend` picks the primary reply and there is no sentence."""
+    dig = indicators("medium", None, "orange", "dig")
+    call = _open_mocked(page, server_url, "c_0000bb10", dig)
+    expect(call.locator(".reply.pri")).to_contain_text("Yes, dig deeper")
+    expect(call.locator(".reply.pri .rec")).to_have_text("Recommended")
+    expect(call.locator(".why-rec")).to_have_count(0)
+
+    wrap = indicators("medium", None, "orange", "wrap")        # a pushback: the server says wrap
+    call = _open_mocked(page, server_url, "c_0000bb11", wrap)
+    expect(call.locator(".reply.pri")).to_have_count(1)
+    expect(call.locator(".reply.pri")).to_contain_text("No, wrap up now")
+    expect(call.locator(".why-rec")).to_have_count(0)
+
+    # High ripeness against a wrap recommendation: a sentence that contradicts the primary is left out
+    high_wrap = indicators("medium", "high", "orange", "wrap")
+    call = _open_mocked(page, server_url, "c_0000bb12", high_wrap)
+    expect(call.locator(".reply.pri")).to_contain_text("No, wrap up now")
+    expect(call.locator(".why-rec")).to_have_count(0)
 
 
 def test_chat_double_click_sends_once(page, server_url):
