@@ -1,4 +1,6 @@
 """The /app shell: views and the switcher, drawer, settings, empty state, composer."""
+import re
+
 from playwright.sync_api import expect
 
 from e2e.helpers import goto_app
@@ -119,7 +121,7 @@ def test_classic_headline(page, server_url):
     expect(page.get_by_role("heading", name="Not sure about something? Let's check it together.")).to_be_visible()
 
 
-def test_composer_keys_and_echo(page, server_url):
+def test_composer_keys_and_send(page, server_url):
     open_app(page, server_url)
     box = page.get_by_label("What would you like to check?")
     box.click()
@@ -133,6 +135,8 @@ def test_composer_keys_and_echo(page, server_url):
     thread = page.locator("#thread[role=log]")
     expect(thread).to_have_attribute("aria-live", "polite")
     expect(thread.locator(".msg.user")).to_have_text("hello\nworld")
+    expect(thread.locator(".tracker [role=status]")).to_contain_text("Right now:")   # a staged check started
+    expect(page).to_have_url(re.compile(r"/app\?c=check(:|%3A)j_[0-9a-f]+$"))
     expect(page.locator("#empty")).to_be_hidden()
     box = page.get_by_label("Your message")
     expect(box).to_have_value("")

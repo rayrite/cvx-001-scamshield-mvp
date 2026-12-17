@@ -6,6 +6,8 @@ import { applyPrefs, readPrefs } from "./prefs.js";
 import { esc, icon, verdictGlyph } from "./glyphs.js";
 import { mountShell } from "./shell.js";
 import { mountComposer } from "./composer.js";
+import { history as fetchHistory } from "./api.js";
+import { customPending, leaveCheck, newCheck, requestStop, runCheck, sendCustom } from "./check-flow.js";
 
 const html = document.documentElement;
 const $ = (sel) => document.querySelector(sel);
@@ -19,10 +21,10 @@ const SUGGESTIONS = [
 ];
 const PLACEHOLDER = { empty: "Paste a link, a message, or describe what you saw…", thread: "Ask a follow-up…" };
 
-// Conversation controllers, keyed by the `?c=<kind>:<id>` prefix. Placeholders until
-// Tasks 8-9 plug in check-flow.js / chat-flow.js: each is called as fn(ctx, id).
+// Conversation controllers, keyed by the `?c=<kind>:<id>` prefix, each called as
+// fn(ctx, id) and resolved after the first render. `chat` is a placeholder until Task 9.
 const routes = {
-  check: async () => {},
+  check: (ctx, id) => runCheck(ctx, { jobId: id }),
   chat: async () => {},
 };
 
@@ -66,11 +68,16 @@ async function boot() {
   const form = $("#composer");
   const textarea = $("#composer-input");
   const col = $("#thread-col");
-  let current = null;              // {kind, id} of the open conversation
 
   const composer = mountComposer(form, {
-    onSend({ text, images }) {
-      // Placeholder until Task 8/9 send to /api/jobs or /api/chat: echo the user bubble.
+    onSend({ text, images, mode, worry }) {
+      // the open gate asked "What should we look at?": this text is the custom decision
+      if (customPending()) return sendCustom(text);
+      if (mode === "check") {
+        startCheck({ text, images, worry });
+        return true;
+      }
+      // Placeholder until Task 9 sends chat skills to /api/chat: echo the user bubble.
       enterThread();
       const imgs = images.length
         ? `<div class="u-imgs">${images.map((src, i) => `<img src="${esc(src)}" alt="Screenshot ${i + 1}">`).join("")}</div>`
@@ -78,14 +85,25 @@ async function boot() {
       col.insertAdjacentHTML("beforeend", `<div class="msg user"><div class="u-bub">${imgs}${esc(text)}</div></div>`);
       $("#thread").scrollTop = $("#thread").scrollHeight;
     },
-    onStop() {},
+    onStop() {
+      requestStop();
+    },
   });
 
   const ctx = { thread: col, shell, composer };
 
+  // A new staged check always opens a fresh conversation (spec 4.2).
+  function startCheck(input) {
+    leaveCheck();
+    col.replaceChildren();
+    enterThread();
+    composer.setPlaceholder(PLACEHOLDER.thread);
+    newCheck(ctx, input);
+  }
+
   // ---------------------------------------------------------------- empty state <-> thread
   function showEmpty() {
-    current = null;
+    leaveCheck();
     col.innerHTML = "";
     $("#thread").hidden = true;
     $("#empty").hidden = false;
@@ -121,8 +139,8 @@ async function boot() {
   const historyEl = $("#history");
   async function loadHistory() {
     try {
-      const data = await getJSON("/api/history?limit=50");
-      renderHistory(historyEl, data.items ?? [], { activeId: current?.id });
+      const data = await fetchHistory(50);
+      renderHistory(historyEl, data.items ?? [], { activeId: parseRoute(location.search)?.id });
     } catch {
       historyEl.innerHTML = '<p class="sb-none">Past checks could not be loaded.</p>';
     }
@@ -142,7 +160,6 @@ async function boot() {
     }
     showEmpty();
     enterThread();
-    current = route;
     await routes[route.kind](ctx, route.id);
   }
   function go(route) {
@@ -163,6 +180,9 @@ async function boot() {
   });
 
   showEmpty();
+  // A deep link opens its conversation now, not after the fetches below, and nothing
+  // re-opens the route later: a check sent in the meantime must not be wiped (R15).
+  const opening = open(parseRoute(location.search));
 
   // ---------------------------------------------------------------- server state
   const [health, features] = await Promise.all([
@@ -181,7 +201,7 @@ async function boot() {
   }
   $("#learn-link").hidden = eff.learning === false;
 
-  await Promise.all([loadHistory(), open(parseRoute(location.search))]);
+  await Promise.all([loadHistory(), opening]);
   html.dataset.ready = "1";
 }
 

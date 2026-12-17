@@ -105,7 +105,7 @@ span[data-icon] { display: inline-flex; align-items: center; justify-content: ce
   position: relative;
   overflow: hidden;
 }
-.main { display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-width: 0; min-height: 0; background: var(--bg); }
+.main { display: grid; grid-template-rows: auto auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); min-width: 0; min-height: 0; background: var(--bg); }
 /* explicit rows: a hidden #pin must not pull the stage into the auto row */
 .top { grid-row: 1; }
 .pin { grid-row: 2; }
@@ -349,7 +349,7 @@ html[data-empty] .c-foot { display: none; }
 .now small { color: var(--muted); }
 .steps { list-style: none; margin: 0; padding: 8px 8px 10px; }
 .steps li { display: flex; align-items: center; gap: 12px; padding: 7px 8px; border-radius: 10px; }
-.steps li .st { margin-left: auto; font-size: .8em; font-weight: 600; color: var(--muted); }
+.steps li .st { margin-left: auto; padding-left: 8px; font-size: .8em; font-weight: 600; color: var(--muted); white-space: nowrap; flex: none; }
 .steps li.run { font-weight: 600; }
 .steps li.run .st { color: var(--accent-text); }
 .steps li.q { color: var(--muted); }
@@ -358,7 +358,19 @@ html[data-layout="focus"] .steps li { padding: 10px 8px; }
   display: flex; align-items: center; gap: 10px; padding: 10px 14px; min-height: 44px; border: 1px solid var(--line);
   border-radius: 12px; background: var(--surface); margin: 10px 0; font-size: .92em; width: 100%; text-align: left; color: var(--ink);
 }
-.tr-min .mono { color: var(--muted); margin-left: auto; }
+.tr-min .mono { color: var(--muted); margin-left: auto; white-space: nowrap; flex: none; }
+.tr-min .ico { margin-left: 4px; flex: none; }
+.tr-min[aria-expanded="true"] .ico { transform: rotate(180deg); }
+.tr-min .dot-s, .steps .si .dot-s, .now .dot-s { color: var(--accent-text); }
+.steps .si { display: flex; }
+.steps li.q .si .dot-s { color: var(--muted); }
+.tr-list { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); margin: -4px 0 10px; }
+.now .si { display: flex; margin-top: 2px; }
+.lean { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lean .dot-s { color: var(--vc, var(--muted)); }
+.gate.past { border-color: var(--line); opacity: .75; }
+details.full { margin: 12px 0; }
+details.full > summary { padding: 11px 0; font-weight: 650; cursor: pointer; }
 .tr-ind { padding: 10px 16px 14px; border-top: 1px solid var(--line); }
 .tr-ind .cap { font-size: .8em; font-weight: 650; color: var(--muted); margin-bottom: 6px; }
 

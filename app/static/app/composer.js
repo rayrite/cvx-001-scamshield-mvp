@@ -152,22 +152,28 @@ export function mountComposer(form, { onSend = () => {}, onStop = () => {} } = {
   grow();
 
   return {
-    /** While running, the send button is Stop (it calls onStop) and Enter does not send. */
-    setRunning(on) {
+    /**
+     * While running, the send button is Stop (it calls onStop) and Enter does not send.
+     * `canStop: false` disables Stop and shows `title` as its tooltip (spec 4.2).
+     */
+    setRunning(on, { canStop = true, title = "" } = {}) {
       running = Boolean(on);
       send.classList.toggle("stop", running);
       send.setAttribute("aria-label", running ? "Stop the check" : "Send");
       send.innerHTML = icon(running ? "stop" : "up");
-      if (!running) {
-        send.disabled = false;
-        send.removeAttribute("title");
-      }
+      send.disabled = running && !canStop;
+      if (running && !canStop && title) send.title = title;
+      else send.removeAttribute("title");
     },
     setMode,
     /** Focus the textarea with a new placeholder (e.g. "What should we look at?"). */
     focusWith(placeholder) {
       if (placeholder) ta.placeholder = placeholder;
       ta.focus();
+    },
+    /** Change the placeholder without moving focus. */
+    setPlaceholder(placeholder) {
+      ta.placeholder = placeholder;
     },
     /** Fill the textarea, select the mode (and worry), focus with the caret at the end. */
     prefill(text, mode, worry) {
