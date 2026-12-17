@@ -146,3 +146,106 @@ test("citeChips leaves other brackets alone and escapes the rest", () => {
   assert.equal(citeChips(null), "");
   assert.equal(citeChips(undefined), "");
 });
+
+// ---------------------------------------------------------------- inline markdown (R8)
+
+const A = (href, label) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+const CITE = (n) => `<a class="cite" href="#src-${n}">${n}</a>`;
+
+test("citeChips renders **bold**, *italic* and `code`", () => {
+  assert.equal(citeChips("a **bold** b"), "a <strong>bold</strong> b");
+  assert.equal(citeChips("a *italic* b"), "a <em>italic</em> b");
+  assert.equal(citeChips("a `code` b"), "a <code>code</code> b");
+  assert.equal(citeChips("**one** and **two**"), "<strong>one</strong> and <strong>two</strong>");
+  assert.equal(citeChips("***both***"), "<em><strong>both</strong></em>");
+  assert.equal(citeChips("**a *b* c**"), "<strong>a <em>b</em> c</strong>");
+});
+
+test("citeChips leaves unmatched or spaced asterisks and backticks literal", () => {
+  for (const text of ["5 * 3 * 2", "**unclosed", "a*b", "** spaced **", "lone ` tick", "*"]) {
+    assert.equal(citeChips(text), text, text);
+  }
+});
+
+test("citeChips: the R8 example, bold then a numbered link then a citation", () => {
+  assert.equal(
+    citeChips("**Domain age** [1](https://who.is/x?a=1&b=2) and [2]"),
+    `<strong>Domain age</strong> ${A("https://who.is/x?a=1&amp;b=2", "1")} and ${CITE(2)}`,
+  );
+});
+
+test("citeChips: http(s) links become safe anchors", () => {
+  assert.equal(citeChips("see [who.is](https://who.is/x?a=1&b=2)"), `see ${A("https://who.is/x?a=1&amp;b=2", "who.is")}`);
+  assert.equal(citeChips("[a](HTTP://A.B)"), A("HTTP://A.B", "a"));
+  assert.equal(citeChips("[a](https://en.wikipedia.org/wiki/Foo_(bar))"), A("https://en.wikipedia.org/wiki/Foo_(bar)", "a"));
+  assert.equal(citeChips('[a](https://a.b "A title")'), A("https://a.b", "a"));
+  assert.equal(citeChips("[](https://a.b)"), A("https://a.b", "https://a.b"));
+  assert.equal(citeChips("[**bold** link](https://a.b)"), A("https://a.b", "<strong>bold</strong> link"));
+});
+
+test("citeChips: a link labelled with a number is a link, not a citation chip", () => {
+  const html = citeChips("[1](https://who.is/x) [2]");
+  assert.equal(html, `${A("https://who.is/x", "1")} ${CITE(2)}`);
+  assert.ok(!html.includes("(https"), "no stray URL text after the link");
+});
+
+test("citeChips: links that are not http(s) show their text and nothing else", () => {
+  for (const url of ["javascript:alert(1)", "JaVaScRiPt:alert(1)", "data:text/html,<script>alert(1)</script>",
+    "vbscript:x", "//evil.example/x", "ftp://a.b", "/relative", "&#x6A;avascript:alert(1)"]) {
+    const html = citeChips(`[click me](${url})`);
+    assert.equal(html, "click me", url);
+  }
+});
+
+test("citeChips: XSS inside a link label or URL stays inert", () => {
+  const label = citeChips("[<img src=x onerror=1>](https://a.b)");
+  assert.ok(!label.includes("<img"));
+  assert.equal(label, A("https://a.b", "&lt;img src=x onerror=1&gt;"));
+
+  const quote = citeChips('[x](https://a.b/"onmouseover="alert(1))');
+  assert.equal(quote, A("https://a.b/&quot;onmouseover=&quot;alert(1)", "x"));
+  assert.equal((quote.match(/"/g) ?? []).length, 6, "only the three attributes' own quotes survive");
+
+  const tags = citeChips("**<script>alert(1)</script>** `<b>` [<b>](https://a.b)");
+  assert.ok(!/<script|<b>/.test(tags));
+});
+
+test("citeChips: code spans keep their content literal", () => {
+  assert.equal(citeChips("`**not bold** [1] [a](https://a.b)`"), "<code>**not bold** [1] [a](https://a.b)</code>");
+  assert.equal(citeChips("`<b>x</b>`"), "<code>&lt;b&gt;x&lt;/b&gt;</code>");
+});
+
+test("citeChips: citations still work around bold, but never inside a link, label, URL or code", () => {
+  assert.equal(citeChips("**Registered 9 days ago [1]**"), `<strong>Registered 9 days ago ${CITE(1)}</strong>`);
+  assert.equal(citeChips("[x](https://a.b/[1]) `[2]` [3]"), `${A("https://a.b/[1]", "x")} <code>[2]</code> ${CITE(3)}`);
+});
+
+test("citeChips: emphasis characters inside a URL are not formatting", () => {
+  assert.equal(citeChips("[x](https://a.b/a*b*c)"), A("https://a.b/a*b*c", "x"));
+  assert.equal(citeChips("[x](https://a.b/a__b__c)"), A("https://a.b/a__b__c", "x"));
+});
+
+test("citeChips: a code span or token cannot be forged from the input", () => {
+  assert.equal(citeChips("a\u00000\u0000 `x`"), "a0 <code>x</code>");
+  assert.equal(citeChips("\u00009\u0000"), "9");
+  assert.doesNotThrow(() => citeChips("\u0000\u0000\u00001\u0000"));
+});
+
+test("citeChips: custom prefix reaches the chips but not links", () => {
+  assert.equal(citeChips("[1](https://a.b) [2]", { prefix: "p" }), `${A("https://a.b", "1")} <a class="cite" href="#p-2">2</a>`);
+});
+
+test("every section item (against, for, todo) goes through the inline renderer", () => {
+  const html = evidenceCards({ against: ["**Hidden owner** [1]"], for: ["Has [HTTPS](https://a.b) and `TLS`"] });
+  assert.ok(html.includes(`<li><strong>Hidden owner</strong> ${CITE(1)}</li>`));
+  assert.ok(html.includes(`<li>Has ${A("https://a.b", "HTTPS")} and <code>TLS</code></li>`));
+  const todo = todoList({ todo: ["**Don't pay.**", "Report it at [reportfraud.ftc.gov](https://reportfraud.ftc.gov) [2]"] });
+  assert.ok(todo.includes("<li><strong>Don&#39;t pay.</strong></li>"));
+  assert.ok(todo.includes(`${A("https://reportfraud.ftc.gov", "reportfraud.ftc.gov")} ${CITE(2)}`));
+});
+
+test("source pills keep their own rendering: no inline markdown in titles", () => {
+  const html = sourcePills({ sources: [{ n: 1, title: "**Raw** `title` [x](https://a.b)", url: null }] });
+  assert.ok(html.includes("<b>1</b>**Raw** `title` [x](https://a.b)</span>"));
+  assert.ok(!html.includes("<strong>") && !html.includes("<code>"));
+});

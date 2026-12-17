@@ -1,8 +1,9 @@
 // Render the structured sections of a final report (app/report_sections.py):
 //   {against:[str], for:[str], todo:[str], sources:[{n,title,url|null}], rest:str}
-// Items are inline markdown from the model. These modules do not render markdown: text
-// is escaped, and only `[n]` markers are turned into citation chips (after escaping).
-// `rest` (the unmatched report text) is rendered by the caller, sanitized.
+// Items are inline markdown from the model. citeChips renders the inline subset only
+// (`code`, **bold**, *italic*, [text](http(s) url), [n] citations) and escapes everything
+// else; sources keep their own pill rendering. `rest` (the unmatched report text) is
+// rendered by the caller, sanitized.
 
 import { esc, icon } from "./glyphs.js";
 
@@ -12,15 +13,44 @@ const NONE_AGAINST = "We looked for warning signs and found none.";
 const items = (list) =>
   Array.isArray(list) ? list.filter((s) => typeof s === "string" && s.trim()) : [];
 
+// Spans that are already rendered are parked behind a NUL-delimited token so that later
+// passes (emphasis, citations) cannot touch their markup. NULs are stripped from the
+// input first, so a token can only have been made here.
+const NUL = "\u0000";
+const CODE = /`([^`\n]+)`/g;
+// [label](url) where url may hold one level of balanced parens and an optional "title".
+// Runs on already-escaped text, so quotes in the title are &quot;.
+const LINK = /\[([^\]]*)\]\(((?:[^\s()]|\([^\s()]*\))+)(?:\s+&quot;.*?&quot;)?\)/g;
+const BOLD = /\*\*([^\s*](?:.*?[^\s*])?)\*\*/g;
+const ITALIC = /\*([^\s*](?:[^*]*?[^\s*])?)\*/g;
+const CITE = /\[([1-9]\d{0,2})\]/g;
+const HTTP = /^https?:\/\//i;
+
+const emphasis = (s) => s.replace(BOLD, "<strong>$1</strong>").replace(ITALIC, "<em>$1</em>");
+
 /**
- * Escape `text`, then turn each `[n]` marker into `<a class="cite" href="#src-n">n</a>`.
+ * Render one report item (escaped inline markdown) to HTML. Order matters: code spans
+ * first (their content stays literal), then links (only http(s) become anchors, with
+ * target="_blank" rel="noopener noreferrer"; any other link shows just its text), then
+ * bold and italic, and last the `[n]` citation chips, which therefore never fire inside
+ * a link label, a URL or a code span (`[1](https://...)` is a link, not a chip).
  * `prefix` is the id prefix of the matching source pills ("src" by default).
  */
 export function citeChips(text, { prefix = "src" } = {}) {
-  return esc(text).replace(
-    /\[([1-9]\d{0,2})\]/g,
-    (_, n) => `<a class="cite" href="#${esc(prefix)}-${n}">${n}</a>`,
-  );
+  const parked = [];
+  const park = (html) => `${NUL}${parked.push(html) - 1}${NUL}`;
+  const unpark = (s) => s.replace(/\u0000(\d+)\u0000/g, (_, i) => unpark(parked[i]));
+
+  let s = esc(text).replaceAll(NUL, "");
+  s = s.replace(CODE, (_, code) => park(`<code>${code}</code>`));
+  s = s.replace(LINK, (_, label, url) => {
+    const shown = label.trim() ? emphasis(label) : url;
+    const safe = HTTP.test(url) && !url.includes(NUL);
+    return park(safe ? `<a href="${url}" target="_blank" rel="noopener noreferrer">${shown}</a>` : shown);
+  });
+  s = emphasis(s);
+  s = s.replace(CITE, (_, n) => `<a class="cite" href="#${esc(prefix)}-${n}">${n}</a>`);
+  return unpark(s);
 }
 
 const list = (tag, entries, opts) =>
