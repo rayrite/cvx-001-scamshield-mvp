@@ -214,3 +214,33 @@ def test_accessible_names_and_targets(page, server_url):
     for view in ("Focus", "Classic", "Report"):
         page.locator("header").get_by_role("radio", name=view).click()
         check(f"desktop, {view}")
+
+
+def test_layout_ready_at_first_paint(page, server_url):
+    """The view and the empty state are applied before DOMContentLoaded, not after boot's fetches."""
+    page.add_init_script(
+        "document.addEventListener('DOMContentLoaded', () => {"
+        "  const d = document.documentElement.dataset;"
+        "  window.__atDCL = {layout: d.layout ?? null, view: d.view ?? null, empty: 'empty' in d,"
+        "                    heroComposer: !!document.querySelector('#hero-slot #composer'), ready: d.ready ?? null};"
+        "});"
+    )
+    for size in ({"width": 390, "height": 844}, DESKTOP):
+        page.set_viewport_size(size)
+        open_app(page, server_url)
+        assert page.evaluate("window.__atDCL") == {
+            "layout": "focus", "view": "focus", "empty": True, "heroComposer": True, "ready": None,
+        }
+
+
+def test_textarea_focus_ring(page, server_url):
+    open_app(page, server_url)
+    page.keyboard.press("Tab")                      # skip link
+    page.keyboard.press("Enter")                    # jumps to the message box
+    box = page.locator("#composer-input")
+    expect(box).to_be_focused()
+    rings = box.evaluate("""el => [el, el.closest('.composer')].map(e => {
+        const s = getComputedStyle(e);
+        return s.outlineStyle === 'none' ? 0 : parseFloat(s.outlineWidth);
+    })""")
+    assert max(rings) >= 3, rings

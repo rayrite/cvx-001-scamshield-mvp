@@ -55,21 +55,13 @@ function parseRoute(search) {
 }
 
 async function boot() {
+  // Everything that decides the layout runs synchronously, before the first await:
+  // module scripts execute before DOMContentLoaded, so the first paint is already the
+  // right view and the empty state (no flash of the Classic headline or the docked
+  // composer while /api/health and /api/features are in flight).
   const prefs = readPrefs();       // reads only; never writes defaults (R7)
   applyPrefs(html, prefs);
-  const [health, features] = await Promise.all([
-    getJSON("/api/health").catch(() => ({})),
-    getJSON("/api/features").catch(() => ({})),
-  ]);
-  const eff = features.effective ?? {};
-
-  // flags: drop what is switched off (an unknown flag counts as on)
-  const unavailable = (mode) => (mode === "check" ? eff.check === false : eff.chat === false);
-  for (const opt of [...$("#composer-mode").options]) if (unavailable(opt.value)) opt.remove();
-  for (const item of document.querySelectorAll("#sidebar [data-mode]")) item.hidden = unavailable(item.dataset.mode);
-  $("#learn-link").hidden = eff.learning === false;
-
-  const shell = mountShell(document.body, { prefs, demo: Boolean(health.demo_mode) });
+  const shell = mountShell(document.body, { prefs, demo: false });
 
   const form = $("#composer");
   const textarea = $("#composer-input");
@@ -115,7 +107,7 @@ async function boot() {
     if (hadFocus) textarea.focus();
   }
 
-  $("#suggestions").innerHTML = SUGGESTIONS.map(([ico, title, hint, , mode], i) => unavailable(mode) ? "" :
+  $("#suggestions").innerHTML = SUGGESTIONS.map(([ico, title, hint], i) =>
     `<button type="button" class="sug" data-sug="${i}"><span class="si">${icon(ico)}</span>` +
     `<span><b>${title}</b><span class="sd">${hint}</span></span></button>`).join("");
   $("#suggestions").addEventListener("click", (e) => {
@@ -171,6 +163,24 @@ async function boot() {
   });
 
   showEmpty();
+
+  // ---------------------------------------------------------------- server state
+  const [health, features] = await Promise.all([
+    getJSON("/api/health").catch(() => ({})),
+    getJSON("/api/features").catch(() => ({})),
+  ]);
+  $("#demo-badge").hidden = !health.demo_mode;
+  // flags: drop what is switched off (an unknown flag counts as on)
+  const eff = features.effective ?? {};
+  const unavailable = (mode) => (mode === "check" ? eff.check === false : eff.chat === false);
+  for (const opt of [...$("#composer-mode").options]) if (unavailable(opt.value)) opt.remove();
+  composer.setMode($("#composer-mode").value);
+  for (const el of document.querySelectorAll("#sidebar [data-mode]")) el.hidden = unavailable(el.dataset.mode);
+  for (const card of document.querySelectorAll("#suggestions [data-sug]")) {
+    card.hidden = unavailable(SUGGESTIONS[Number(card.dataset.sug)][4]);
+  }
+  $("#learn-link").hidden = eff.learning === false;
+
   await Promise.all([loadHistory(), open(parseRoute(location.search))]);
   html.dataset.ready = "1";
 }

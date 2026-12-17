@@ -259,7 +259,9 @@ html:not([data-layout="focus"]):not([data-empty]) .c-label {
   color: var(--ink); line-height: 1.5; padding: 6px 4px 6px 0; min-height: calc(1.5em + 12px);
   overflow-y: hidden;
 }
+/* the 3 px ring goes on the pill around the textarea (spec 10), not inside it */
 .composer textarea:focus-visible { outline: none; }
+.composer:has(textarea:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
 .composer textarea::placeholder { color: var(--muted); opacity: 1; }
 html[data-empty] .composer textarea { min-height: calc(3em + 12px); }
 /* phone: one wrapping row (chips, then mic + send pushed right); 600 px+: chips wrap in their own box */
