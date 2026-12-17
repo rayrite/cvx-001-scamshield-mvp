@@ -7,6 +7,10 @@
 // touched, and the live tracker is patched part by part, so its `role=status` line
 // stays the same node and the log does not re-announce the whole conversation.
 //
+// Report view (spec 4.4): while the report panel is on screen the answer keeps the verdict
+// block and the compact row; the cards, evidence, to-do and sources are in the panel, which
+// every render feeds through ctx.shell.setReport().
+//
 // ctx = {thread: #thread-col, shell, composer, startChat?, quick?}. One check is open at a
 // time; leaving it (leaveCheck) stops polling and makes every pending callback a no-op.
 // `startChat({mode, text})` opens a chat from a follow-up chip; chat-flow.js reuses the
@@ -16,6 +20,7 @@ import * as api from "./api.js";
 import { FOLLOW_UPS, messageActions, plainText } from "./actions.js";
 import { esc, icon, verdictGlyph, BANDS } from "./glyphs.js";
 import { compactRow, gateCard, indicatorCards, RIPE_COPY, SEPARATE_NOTE } from "./indicators-view.js";
+import { PANEL_POINTER, panelShown, sheetButton } from "./report-panel.js";
 import { citeChips, evidenceCards, NONE_AGAINST, NONE_FOR, sourcePills, todoList } from "./sections-view.js";
 
 const POLL_MS = 2000;
@@ -210,6 +215,7 @@ function findingsAt(s, i, open) {
     const gs = s.job.gate_sections;
     const pick = (k) => (Array.isArray(gs[k]) ? gs[k].filter((x) => typeof x === "string" && x.trim()) : []);
     s.findings.set(i, [...pick("against"), ...pick("for")].slice(0, FINDINGS_MAX));
+    s.gateSecs.set(i, { against: pick("against"), for: pick("for") });
   }
   return s.findings.get(i) ?? [];
 }
@@ -268,12 +274,17 @@ function uniqueSources(job) {
   return [...seen.values()];
 }
 
+/** The source pills built from what the stages read, for a report with no source list of its own. */
+function stageSources(job) {
+  return uniqueSources(job).map((src, i) => ({ n: i + 1, title: src.title || src.media || null, url: src.link || null }));
+}
+
 function snapshotDate(job) {
   const when = new Date(job.updated ?? Date.now());
   return Number.isNaN(when.getTime()) ? "" : when.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
-function answerMsg(s) {
+function answerMsg(s, { panel = false } = {}) {
   const job = s.job;
   const ind = job.indicators ?? null;
   const sections = job.sections ?? {};
@@ -290,26 +301,28 @@ function answerMsg(s) {
     `<div class="v-card" id="${esc(id)}" tabindex="-1" aria-labelledby="${esc(id)}-h"${band ? ` data-band="${band}"` : ""}>` +
     `<div class="v-top">${verdictGlyph(band, "gl", { decorative: true })}<div><div class="k">What we found</div>` +
     `<h3 id="${esc(id)}-h" class="disp">${esc(label)}</h3></div></div>` +
-    `${indicatorCards(ind, { phase: "final", gateInd: job.gate_indicators ?? null })}` +
-    `<p class="why3">${SEPARATE_NOTE}</p></div>`;
+    (panel
+      ? `<div class="v-row">${compactRow(ind, { phase: "final" })}</div>`
+      : `${indicatorCards(ind, { phase: "final", gateInd: job.gate_indicators ?? null })}<p class="why3">${SEPARATE_NOTE}</p>`) +
+    "</div>";
 
   let pills = sourcePills(sections, { prefix: `src-${job.id ?? s.jobId}` });
-  if (!pills && sources.length) {
-    pills = sourcePills({
-      sources: sources.map((src, i) => ({ n: i + 1, title: src.title || src.media || null, url: src.link || null })),
-    }, { prefix: `src-${job.id ?? s.jobId}` });
-  }
+  if (!pills && sources.length) pills = sourcePills({ sources: stageSources(job) }, { prefix: `src-${job.id ?? s.jobId}` });
   const date = snapshotDate(job);
+
+  // the panel shows the reasons, evidence and sources; the sheet button is for phones
+  const body = panel
+    ? `<div class="a-text"><p>${PANEL_POINTER}</p></div>`
+    : evidenceCards(sections, { prefix: `src-${job.id ?? s.jobId}` }) +
+      todoList(sections, { prefix: `src-${job.id ?? s.jobId}` }) +
+      pills + fullReport(sections) + sheetButton();
 
   return asst(
     `<button type="button" class="tr-min" aria-expanded="false" data-toggle>${icon("done", "", "dot-s")}` +
     `<span>Checked ${plural(research.length, "thing", "things")} · ${plural(sources.length, "source", "sources")} read</span>` +
     `${took}${icon("chev")}</button>` +
     stepList(done, done.length, { cls: "steps tr-list", hidden: true }) +
-    verdict +
-    evidenceCards(sections, { prefix: `src-${job.id ?? s.jobId}` }) +
-    todoList(sections, { prefix: `src-${job.id ?? s.jobId}` }) +
-    pills + fullReport(sections) +
+    verdict + body +
     `<p class="caveat">${icon("lock")} This is a snapshot of public evidence on ${esc(date)}, not a guarantee.</p>` +
     '<div class="act-slot" data-slot="answer"></div>',
     " answer");
@@ -327,6 +340,32 @@ export function fullReport(sections) {
   const md = typeof globalThis.md === "function" && globalThis.DOMPurify ? globalThis.md : null;
   return `<details class="full"${hasItems ? "" : " open"}><summary>Full report</summary>` +
     `<div class="a-text">${md ? md(rest) : `<pre>${esc(rest)}</pre>`}</div></details>`;
+}
+
+/** What the checks found so far, from every gate reached: the report panel's "Found so far". */
+function foundSections(s) {
+  const against = [];
+  const pro = [];
+  for (const [, sec] of [...s.gateSecs].sort((a, b) => a[0] - b[0])) {
+    for (const t of sec.against) if (!against.includes(t)) against.push(t);
+    for (const t of sec.for) if (!pro.includes(t)) pro.push(t);
+  }
+  return { against, for: pro, todo: [], sources: [], rest: "" };
+}
+
+/** The report panel's data (report-panel.js) for the check as it stands, or null when there is nothing to report. */
+function reportData(s, eff) {
+  if (eff.status === "error" || eff.status === "stopped") return null;
+  const job = s.job ?? {};
+  const ind = job.indicators ?? null;
+  if (eff.status === "done") {
+    const sections = job.sections ?? null;
+    return { phase: "final", ind, gateInd: job.gate_indicators ?? null, sections, sources: stageSources(job), full: fullReport(sections ?? {}) };
+  }
+  return {
+    phase: eff.status === "awaiting_gate" ? "gate" : "checking",
+    ind, sections: foundSections(s), sources: stageSources(job),
+  };
 }
 
 const cap = (lvl) => (lvl ? lvl[0].toUpperCase() + lvl.slice(1) : "Not reported");
@@ -502,6 +541,7 @@ function render(s) {
   const input = inputOf(s);
   const gates = gatesOf(s.job);
   const closers = closersOf(s.job, gates.length);
+  s.panel = panelShown();
   const segs = [["u", userMsg(input.text, input)]];
 
   gates.forEach((entry, i) => {
@@ -511,7 +551,7 @@ function render(s) {
     if (reply) segs.push([`d${i}`, userMsg(reply)]);
   });
   if (ACTIVE.has(eff.status)) segs.push([`r${gates.length}`, trackerMsg(s, eff, gates.length)]);
-  else if (eff.status === "done") segs.push(["answer", answerMsg(s)]);
+  else if (eff.status === "done") segs.push(["answer", answerMsg(s, { panel: s.panel })]);
   else if (eff.status === "error") segs.push(["error", errorMsg(s.job?.error ?? s.error)]);
   else if (eff.status === "stopped") segs.push(["stopped", asst('<div class="a-text"><p>This check was stopped.</p></div>')]);
   if (s.localError && eff.status === "awaiting_gate" && gates.length === s.localError.count) {
@@ -523,6 +563,7 @@ function render(s) {
   syncTicker(s, eff);
   s.ctx.shell.setTitle(shortSubject(input.text));
   renderPin(s);
+  s.ctx.shell.setReport(reportData(s, eff));
   setComposer(s, eff);
   mountActions(s);
 
@@ -678,19 +719,23 @@ document.addEventListener("click", (e) => {
   target.focus({ preventScroll: true });
 });
 PHONE?.addEventListener?.("change", () => renderPin(session));
-new MutationObserver(() => renderPin(session))
-  .observe(document.documentElement, { attributes: true, attributeFilter: ["data-layout"] });
+// a view change moves the cards between the thread and the panel
+new MutationObserver(() => {
+  if (session?.alive && session.panel !== panelShown()) render(session);
+  else renderPin(session);
+}).observe(document.documentElement, { attributes: true, attributeFilter: ["data-layout"] });
 
 // ------------------------------------------------------------------ public
 
 function begin(ctx, { jobId = null, input = null } = {}) {
   leaveCheck();
   ctx.thread.replaceChildren();
+  ctx.shell.setReport(null);
   wire(ctx.thread);
   const s = {
     ctx, jobId, input, job: null, alive: true, timer: null, ticker: null,
     startedAt: new Date().toISOString(), html: new Map(), decisions: new Map(),
-    findings: new Map(), pending: null, deciding: false, awaitingCustom: false, failures: 0,
+    findings: new Map(), gateSecs: new Map(), panel: false, pending: null, deciding: false, awaitingCustom: false, failures: 0,
     error: null, localError: null, composerState: null,
     // a new check announced itself to the history list as queued; an opened one has no baseline
     histKey: input ? "queued|0" : undefined,

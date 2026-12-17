@@ -1,5 +1,6 @@
 // The /app shell: views and the view switcher, the drawer, Settings, the header title,
-// the pinned indicator row and the bottom sheet. It owns no conversation content.
+// the pinned indicator row, the report panel and the bottom sheet. It owns no conversation
+// content: the flows hand it the report data and the shell renders it where it is shown.
 //
 // <html data-view>   the stored view (focus|classic|report), as prefs.js applied it
 // <html data-layout> what is rendered: Report falls back to Classic under 1100 px
@@ -12,6 +13,7 @@
 
 import { applyPrefs, getPref, setPref } from "./prefs.js";
 import { icon } from "./glyphs.js";
+import { clearPanel, renderPanel } from "./report-panel.js";
 
 const VIEWS = [
   ["focus", "Focus", "focus"],
@@ -94,6 +96,8 @@ export function mountShell(root, { prefs = {}, demo = false } = {}) {
   const report = $("#report");
   const settings = $("#settings");
   const sheet = $("#sheet");
+  const reportBody = $("#report-body");
+  const sheetBody = $("#sheet-body");
   const title = $("#title");
   const pin = $("#pin");
   const tablet = matchMedia(TABLET);
@@ -175,10 +179,25 @@ export function mountShell(root, { prefs = {}, demo = false } = {}) {
     closeDrawer({ restore: false });
     openDialog(settings, fromDrawer ? menuBtn : document.activeElement);
   }
-  function openSheet(markup) {
-    $("#sheet-body").innerHTML = markup;
-    hydrateIcons($("#sheet-body"));
-    openDialog(sheet);
+
+  // ------------------------------------------------------------------ the report
+  // The panel and the sheet render the same data, each with its own id prefix: the sheet
+  // is built from the data, never copied from the panel, so no id is duplicated.
+  let reportData = null;
+
+  function setReport(data) {
+    reportData = data ?? null;
+    if (reportData) renderPanel(reportBody, reportData);
+    else clearPanel(reportBody);
+    if (!sheet.open) return;
+    // the sheet is open while the check moves on (tablet in Report view): keep it live
+    if (reportData) renderPanel(sheetBody, { ...reportData, idPrefix: "sheet" });
+    else sheet.close();
+  }
+  function openSheet(opener) {
+    if (reportData) renderPanel(sheetBody, { ...reportData, idPrefix: "sheet", tab: "summary" });
+    else clearPanel(sheetBody);
+    openDialog(sheet, opener);
   }
   for (const dlg of [settings, sheet]) {
     // a click on the backdrop lands on the dialog element itself
@@ -199,7 +218,7 @@ export function mountShell(root, { prefs = {}, demo = false } = {}) {
       case "close-drawer": closeDrawer(); break;
       case "settings": openSettings(); break;
       case "close-dialog": el.closest("dialog").close(); break;
-      case "report-sheet": openSheet($("#report-body").innerHTML); break;
+      case "report-sheet": openSheet(el); break;
       case "new":
         closeDrawer({ restore: false });
         root.dispatchEvent(new CustomEvent("shell:new"));
@@ -243,7 +262,13 @@ export function mountShell(root, { prefs = {}, demo = false } = {}) {
       pin.innerHTML = markup ?? "";
       pin.hidden = !markup;
     },
-    /** Open the bottom sheet (`dialog#sheet`, modal, Esc closes, focus returns to the opener). */
+    /**
+     * Show the report in the panel (`aside#report`) and keep the sheet's copy current; null
+     * clears both back to "Your report builds here".
+     * data: {phase, ind, gateInd, sections, sources, full?} (see report-panel.js).
+     */
+    setReport,
+    /** Open the report in the bottom sheet (`dialog#sheet`, modal, Esc closes, focus returns to `opener`). */
     openSheet,
   };
 }

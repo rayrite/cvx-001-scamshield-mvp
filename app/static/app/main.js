@@ -114,6 +114,7 @@ async function boot() {
     textarea.placeholder = PLACEHOLDER.empty;
     shell.setTitle(null);
     shell.setPinned(null);
+    shell.setReport(null);
     composer.setRunning(false);
   }
   function enterThread() {

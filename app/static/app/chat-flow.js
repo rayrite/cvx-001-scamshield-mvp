@@ -14,14 +14,18 @@
 // message. A settled reply ends with the follow-up chips instead.
 //
 // The pinned indicator row (spec 4.5) shows the latest reply's three indicators, as it does
-// for a staged check. ctx = {thread: #thread-col, shell, composer, home?}. One chat is open
-// at a time; leaveChat() clears the pinned row and makes every pending callback a no-op.
+// for a staged check. In Report view (spec 4.4) that latest reply keeps the verdict block and
+// the compact row in the thread, and the report panel holds its cards, evidence and sources.
+//
+// ctx = {thread: #thread-col, shell, composer, home?}. One chat is open at a time;
+// leaveChat() clears the pinned row and makes every pending callback a no-op.
 
 import * as api from "./api.js";
 import { FOLLOW_UPS, cleanMarkdown, messageActions } from "./actions.js";
 import { asst, fullReport, reconcile, scrollToTop, userMsg } from "./check-flow.js";
 import { esc, icon, verdictGlyph, BANDS } from "./glyphs.js";
 import { compactRow, indicatorCards, REC_COPY, SEPARATE_NOTE } from "./indicators-view.js";
+import { PANEL_POINTER, panelShown, sheetButton } from "./report-panel.js";
 import { evidenceCards, sourcePills, todoList } from "./sections-view.js";
 
 const REPLY = { dig: "Yes, dig deeper", wrap: "No, wrap up now", custom: "Look at something specific…" };
@@ -66,15 +70,17 @@ const kindOf = (text) => {
 
 // ------------------------------------------------------------------ markup
 
-function verdictBlock(ind, phase) {
+function verdictBlock(ind, phase, { row = false } = {}) {
   const band = bandOf(ind);
   const top = band
     ? `<div class="v-top">${verdictGlyph(band, "gl", { decorative: true })}<div>` +
       `<div class="k">${phase === "final" ? "What we found" : "What we found so far"}</div>` +
       `<h3 class="disp">${esc(BANDS[band].label)}</h3></div></div>`
     : "";
-  return `<div class="v-card"${band ? ` data-band="${band}"` : ""}>${top}${indicatorCards(ind, { phase })}` +
-    `${phase === "final" ? `<p class="why3">${SEPARATE_NOTE}</p>` : ""}</div>`;
+  const inds = row
+    ? `<div class="v-row">${compactRow(ind, { phase })}</div>`
+    : indicatorCards(ind, { phase }) + (phase === "final" ? `<p class="why3">${SEPARATE_NOTE}</p>` : "");
+  return `<div class="v-card"${band ? ` data-band="${band}"` : ""}>${top}${inds}</div>`;
 }
 
 /**
@@ -102,6 +108,21 @@ function callBlock(id, ind, { open, chosen }) {
     `<div class="replies" role="group" aria-label="Choose what happens next">${btn("dig")}${btn("wrap")}${btn("custom")}</div></section>`;
 }
 
+/** A reply's sections: the server's split, or the whole text as the full report. */
+const sectionsOf = (m) => m.sections ?? { against: [], for: [], todo: [], sources: [], rest: cleanMarkdown(m.content) };
+
+/** The source pills for a reply that has no source list of its own. */
+const stageSources = (m) => m.sources.map((src, n) => ({ n: n + 1, title: src.title || src.media || null, url: src.link || null }));
+
+/** The index of the latest reply that reports indicators (what the pinned row and the panel show), or -1. */
+function latestIndicated(s) {
+  for (let i = s.messages.length - 1; i >= 0; i -= 1) {
+    const m = s.messages[i];
+    if (m.role === "assistant" && hasIndicators(m.indicators)) return i;
+  }
+  return -1;
+}
+
 function replyMsg(s, i, m) {
   const ind = m.indicators ?? null;
   const settled = isSettled(m);
@@ -110,14 +131,12 @@ function replyMsg(s, i, m) {
   const last = i === s.messages.length - 1;
   const idle = last && !s.turn;
   const prefix = `src-${s.cid}-${i}`;
-  const sec = m.sections ?? { against: [], for: [], todo: [], sources: [], rest: cleanMarkdown(m.content) };
+  const sec = sectionsOf(m);
+  // the reply the panel shows keeps the verdict and the row only while the panel is on screen
+  const slim = panelShown() && i === s.panelAt;
 
   let pills = sourcePills(sec, { prefix });
-  if (!pills && Array.isArray(m.sources) && m.sources.length) {
-    pills = sourcePills({
-      sources: m.sources.map((src, n) => ({ n: n + 1, title: src.title || src.media || null, url: src.link || null })),
-    }, { prefix });
-  }
+  if (!pills && Array.isArray(m.sources) && m.sources.length) pills = sourcePills({ sources: stageSources(m) }, { prefix });
   const when = new Date(m.ts ?? Date.now());
   const date = Number.isNaN(when.getTime()) ? "" : when.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   const caveat = phase === "final" && hasIndicators(ind)
@@ -131,9 +150,13 @@ function replyMsg(s, i, m) {
   }
   const chips = idle && phase === "final";
 
+  const body = slim
+    ? `<div class="a-text"><p>${PANEL_POINTER}</p></div>`
+    : evidenceCards(sec, { prefix }) + todoList(sec, { prefix }) + pills + fullReport(sec) +
+      (i === s.panelAt ? sheetButton() : "");
+
   return asst(
-    (hasIndicators(ind) ? verdictBlock(ind, phase) : "") +
-    evidenceCards(sec, { prefix }) + todoList(sec, { prefix }) + pills + fullReport(sec) +
+    (hasIndicators(ind) ? verdictBlock(ind, phase, { row: slim }) : "") + body +
     caveat + call +
     `<div class="act-slot" data-slot="${i}" data-chips="${chips ? 1 : 0}"></div>`,
     " chat-msg");
@@ -180,6 +203,8 @@ function titleOf(s) {
 
 function render(s) {
   if (!s.alive) return null;
+  s.panelAt = latestIndicated(s);
+  s.panel = panelShown();
   const segs = [];
   s.messages.forEach((m, i) => {
     segs.push(m.role === "user" ? [`u${i}`, bubble(s, m.content, m.images ?? [])] : [`a${i}`, replyMsg(s, i, m)]);
@@ -195,6 +220,7 @@ function render(s) {
   const added = reconcile(s, segs);
   mountSlots(s);
   renderPin(s);
+  s.ctx.shell.setReport(reportData(s));
   s.ctx.shell.setTitle(s.messages.length || s.turn ? titleOf(s) : null);
   const state = s.turn?.status === "sending" ? "running" : "idle";
   if (state !== s.composerState) {
@@ -212,17 +238,25 @@ function render(s) {
 function renderPin(s) {
   if (!s?.alive) return;
   const shell = s.ctx.shell;
-  let latest = null;
-  for (let i = s.messages.length - 1; i >= 0 && !latest; i -= 1) {
-    const m = s.messages[i];
-    if (m.role === "assistant" && hasIndicators(m.indicators)) latest = m;
-  }
-  if (!latest || document.documentElement.dataset.layout === "report") {
+  const latest = s.messages[latestIndicated(s)] ?? null;
+  if (!latest || panelShown()) {
     shell.setPinned(null);
     return;
   }
   const phase = !isSkill(s.mode) || isSettled(latest) ? "final" : "gate";
   shell.setPinned(compactRow(latest.indicators, { phase, compact: Boolean(PHONE?.matches) }));
+}
+
+/**
+ * The report panel's data (report-panel.js): the latest reply that reports indicators. A
+ * skill reply that is not settled is preliminary, and "checking" while the next turn runs.
+ */
+function reportData(s) {
+  const m = s.messages[s.panelAt];
+  if (!m) return null;
+  const phase = !isSkill(s.mode) || isSettled(m) ? "final" : s.turn?.status === "sending" ? "checking" : "gate";
+  const sections = sectionsOf(m);
+  return { phase, ind: m.indicators, sections, sources: m.sources?.length ? stageSources(m) : [], full: fullReport(sections) };
 }
 
 /** Message actions under each reply (once per slot; a rebuilt message gets a fresh slot). */
@@ -327,9 +361,10 @@ function begin(ctx, { cid = null, mode = null } = {}) {
   ctx.thread.replaceChildren();
   wire(ctx.thread);
   ctx.shell.setPinned(null);
+  ctx.shell.setReport(null);
   const s = {
     ctx, cid, mode, title: "", messages: [], turn: null, openError: null, alive: true,
-    html: new Map(), awaitingCustom: false, composerState: null,
+    html: new Map(), awaitingCustom: false, composerState: null, panelAt: -1, panel: false,
   };
   session = s;
   return s;
@@ -344,10 +379,13 @@ export function leaveChat() {
   session = null;
 }
 
-// The pinned row follows the viewport width and the view (it is hidden in Report).
+// The pinned row follows the viewport width and the view (it is hidden in Report), and a
+// view change moves the cards between the thread and the panel.
 PHONE?.addEventListener?.("change", () => renderPin(session));
-new MutationObserver(() => renderPin(session))
-  .observe(document.documentElement, { attributes: true, attributeFilter: ["data-layout"] });
+new MutationObserver(() => {
+  if (session?.alive && session.panel !== panelShown()) render(session);
+  else renderPin(session);
+}).observe(document.documentElement, { attributes: true, attributeFilter: ["data-layout"] });
 
 /**
  * Open a chat in ctx.thread. With `conversationId`, load the stored conversation (its own

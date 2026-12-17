@@ -437,6 +437,7 @@ html[data-layout="focus"] .reply { min-height: 52px; font-size: 1.02em; }
 .v-top p { margin: 4px 0 0; }
 .why3 { font-size: .85em; color: var(--muted); padding: 0 16px 14px; margin: 0; }
 .caveat { font-size: .85em; color: var(--muted); margin-top: 10px; }
+.v-row { padding: 12px 16px 14px; }
 .sheet-btn {
   display: flex; width: 100%; align-items: center; justify-content: center; gap: 8px; min-height: 48px;
   border-radius: 14px; border: 1.5px solid var(--accent); background: var(--accent-soft); color: var(--accent-text);
@@ -532,6 +533,23 @@ a.src:hover { border-color: var(--accent); }
 .find { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .find:last-child { border-bottom: 0; }
 .find .gl { width: 1.1em; height: 1.1em; flex: none; margin-top: .2em; }
+.find.against .gl { color: var(--bad); }
+.find.for .gl { color: var(--good); }
+.mini-v .mono { color: var(--muted); }
+.mini-v + h4 { margin-top: 18px; }
+.rp-body h4.first { margin-top: 0; }
+
+/* tabs and bodies (report-panel.js): the tab row stays put while a long body scrolls under it */
+.rp-body.rp-host, .dlg-body.rp-host { padding: 0; }
+.rp-view .tabs { position: sticky; top: 0; z-index: 1; background: var(--side); }
+.dlg-body .rp-view .tabs { background: var(--card); }
+.rp-panels { padding: 14px; }
+.rp-panel:focus-visible { outline-offset: -3px; }
+.rp-view .inds, .rp-view .ev { padding: 0; margin: 0 0 12px; }
+.rp-view .todo h4 { margin: 0 0 6px; }
+.rp-view .why3 { padding: 0; margin: 10px 0 0; }
+.rp-view .none { margin: 8px 0; }
+.src[data-hit] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 
 /* ---------------------------------------------------------------- dialogs (settings, report sheet) */
 .dlg {
@@ -587,6 +605,7 @@ a.src:hover { border-color: var(--accent); }
   .msg { gap: 14px; }
   .a-av { display: grid; }
   .u-bub { max-width: 78%; }
+  .sheet-btn { display: none; }                /* phones only: a tablet or desktop shows the report itself */
   .v-top { padding: 18px 20px; }
   .v-top h3 { font-size: 1.65em; }
   .gate { padding: 16px 18px; }
