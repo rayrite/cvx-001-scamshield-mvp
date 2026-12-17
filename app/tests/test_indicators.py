@@ -62,3 +62,16 @@ def test_from_reply_basis_stays_on_its_line():
     out = ind.from_reply(t)
     assert out["confidence"] == {"level": "high", "basis": None}
     assert out["ripeness"]["level"] == "low" and out["ripeness"]["basis"] is None
+
+def test_from_reply_recall_check_indicator_lines():
+    # Mandated recall-check block (system-prompt-recall-check.md section 7): the band sits in the bold label.
+    t = ("**Coverage map** ⚪🔵🚩🔴\n\n"
+         "**🔴 Recall status:** Active FDA Class II recall, agency record with specifics\n"
+         "**🟢 Content authenticity:** No adverse findings, notice matches the agency page\n"
+         "**Confidence:** High — agency/.gov record with specifics\n"
+         "**Ripeness:** LOW — the record is closed and final")
+    out = ind.from_reply(t)
+    assert out["verdict"] == {"band": "red", "label": "Likely a scam", "rubric": "Scam pattern match"}
+    assert out["confidence"]["level"] == "high" and out["ripeness"]["level"] == "low"
+    assert out["recommend"] == "wrap"
+    assert ind.from_reply("- **🟠 Recall status:** Press-only claim")["verdict"]["band"] == "orange"

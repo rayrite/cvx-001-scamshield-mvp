@@ -38,6 +38,8 @@ _RIPENESS_RE = re.compile(
     r"\*\*Ripeness:\*\*[ \t]*(HIGH|MEDIUM|LOW)\b[ \t]*(?:[—–-][ \t]*(.+))?", _FLAGS)
 _OVERALL_RE = re.compile(r"OVERALL:\s*\S+\s*\d+/100\**\s*[—–-]\s*(.+)", _FLAGS)
 _SCORE_RE = re.compile(r"(\d{1,3})\s*/\s*100")
+# A line whose leading bold label carries a band emoji, e.g. "**🔴 Recall status:** ...".
+_LABELLED_BAND_RE = re.compile(r"[>\s-]*\*\*[^*\n]*[" + "".join(_BAND_BY_EMOJI) + "]")
 
 
 def band(text: str | None) -> str | None:
@@ -120,10 +122,12 @@ def from_stage(meta: dict, content: str, gate: dict | None, final: bool) -> dict
 
 
 def _verdict_band(text: str) -> str | None:
-    # Only a line that names the verdict counts: a reply can show the whole
-    # coverage legend (⚪🔵🚩🔴) before the verdict line, and that is not a verdict.
+    # A verdict line either names the verdict ("**Verdict:** 🔴 ...") or carries
+    # the band inside its leading bold label ("**🔴 Recall status:** ..."). The
+    # coverage legend ("**Coverage map** ⚪🔵🚩🔴") has its emoji outside the label,
+    # so it is not a verdict. The first such line wins.
     for line in text.splitlines():
-        if "verdict" in line.lower() and band(line):
+        if band(line) and ("verdict" in line.lower() or _LABELLED_BAND_RE.match(line)):
             return band(line)
     return None
 
