@@ -40,3 +40,23 @@ def client():
 
     with TestClient(main.app) as c:
         yield c
+
+
+def wait(client, jid, statuses, timeout=15):
+    """Poll ``GET /api/jobs/{jid}`` every 0.2 s until its status is in ``statuses``.
+
+    Returns the job payload. Fails the test (rather than hanging) on timeout or
+    when the job lands in ``error``.
+    """
+    import time
+
+    deadline = time.monotonic() + timeout
+    job = None
+    while time.monotonic() < deadline:
+        job = client.get(f"/api/jobs/{jid}").json()
+        if job["status"] in statuses:
+            return job
+        assert job["status"] != "error", f"job {jid} errored: {job.get('error')}"
+        time.sleep(0.2)
+    pytest.fail(f"job {jid} did not reach {sorted(statuses)} within {timeout}s "
+                f"(last status: {job and job['status']})")

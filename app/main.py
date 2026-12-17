@@ -58,6 +58,7 @@ from pydantic import BaseModel, Field
 import agents
 import chatstore
 import features
+import indicators
 import jobs
 import orchestrator
 import udl
@@ -333,12 +334,14 @@ async def chat(chat_in: ChatIn, x_auth_token: str | None = Header(default=None))
                 raise HTTPException(504, zai.friendly_transport(e))
 
     chatstore.add_message(conv, "user", text or "(screenshots only)")
-    chatstore.add_message(conv, "assistant", reply, sources)
+    reply_indicators = indicators.from_reply(reply)
+    chatstore.add_message(conv, "assistant", reply, sources, reply_indicators)
 
     return {
         "conversation_id": conv["id"], "mode": mode, "turn": turn,
         "reply": reply, "sources": sources, "demo": demo,
         "turns_left": chatstore.MAX_TURNS - turn,
+        "indicators": reply_indicators,
     }
 
 

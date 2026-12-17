@@ -147,4 +147,10 @@ def public_view(job: dict) -> dict:
     out = {k: v for k, v in job.items() if k != "input"}
     out["input"] = {k: v for k, v in job["input"].items() if k != "images"}
     out["input"]["image_count"] = job["input"].get("image_count", 0)
+    history = job.get("verdict_history") or []
+    out["indicators"] = history[-1].get("indicators") if history else None
+    # The last non-final entry: what the open gate (or the report's provisional
+    # verdict) was based on, still readable once the job is done.
+    gate_entries = [v for v in history if v.get("label") != "final"]
+    out["gate_indicators"] = gate_entries[-1].get("indicators") if gate_entries else None
     return out

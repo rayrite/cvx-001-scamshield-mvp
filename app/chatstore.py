@@ -91,11 +91,14 @@ def delete(cid: str) -> bool:
     return False
 
 
-def add_message(conv: dict, role: str, content: str, sources: list | None = None):
+def add_message(conv: dict, role: str, content: str, sources: list | None = None,
+                indicators: dict | None = None):
     msg = {"role": role, "content": content, "ts":
            dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")}
     if sources:
         msg["sources"] = sources
+    if indicators:
+        msg["indicators"] = indicators
     conv["messages"].append(msg)
     if role == "user" and not conv.get("title"):
         conv["title"] = _derive_title(conv)
