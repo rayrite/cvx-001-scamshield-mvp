@@ -89,11 +89,13 @@ def list_jobs(limit: int = 25) -> list[dict]:
     for p in sorted(JOBS_DIR.glob("j_*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[:limit]:
         try:
             j = json.loads(p.read_text(encoding="utf-8"))
+            history = j.get("verdict_history") or []
             out.append({
                 "id": j["id"], "created": j["created"], "status": j["status"],
                 "stage": j["stage"], "stage_number": j["stage_number"],
                 "subject": (j["input"]["text"] or "")[:90],
                 "demo": j.get("demo", False),
+                "indicators": history[-1].get("indicators") if history else None,
             })
         except (json.JSONDecodeError, KeyError):
             continue

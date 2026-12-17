@@ -160,8 +160,9 @@ def cmd_verify(base: str) -> int:
     PAGES = [
         ("/", "Coolyvision", "company splash"),
         ("/home", "ScamShield", "hero marker"),
-        ("/check", "Start check", "staged check form"),
-        ("/chat", "Skill chat", "chat surface"),
+        ("/app", "ScamShield", "chat-first app shell"),
+        ("/check/classic", "Start check", "staged check form"),
+        ("/chat/classic", "Skill chat", "chat surface"),
         ("/quick", "Quick research", "quick surface"),
         ("/learn", "Learning Center", "learn menu"),
         ("/apps", "App Library", "apps menu"),

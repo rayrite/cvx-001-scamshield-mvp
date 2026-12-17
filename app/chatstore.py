@@ -66,13 +66,22 @@ def list_conversations(limit: int = 50) -> list[dict]:
             out.append({
                 "id": c.get("id"), "mode": c.get("mode"),
                 "title": c.get("title") or _derive_title(c),
-                "updated": c.get("updated"),
+                "created": c.get("created"), "updated": c.get("updated"),
                 "turns": len([m for m in c.get("messages", [])
                               if m.get("role") == "user"]),
+                "indicators": _last_indicators(c),
             })
         except (json.JSONDecodeError, OSError):
             continue
     return out
+
+
+def _last_indicators(conv: dict) -> dict | None:
+    """The indicators on the conversation's last assistant message, else None."""
+    for m in reversed(conv.get("messages", [])):
+        if m.get("role") == "assistant":
+            return m.get("indicators")
+    return None
 
 
 def _derive_title(conv: dict) -> str:
