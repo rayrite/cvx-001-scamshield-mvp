@@ -43,6 +43,8 @@ def test_check_to_snap_gate(page, server_url):
     expect(thread.locator(".msg.user").first).to_have_text(SUBJECT)
     tracker = thread.locator(".tracker")
     expect(tracker.locator("[role=status]")).to_contain_text("Right now:")
+    elapsed = tracker.locator("[data-elapsed]")
+    expect(elapsed).to_have_attribute("aria-hidden", "true")    # the 1 s clock stays out of the live log
     so_far = tracker.locator(".tr-ind")
     expect(so_far).to_contain_text("So far — these will change as we check")
     expect(so_far.locator(".ipill[data-kind=verdict]")).to_contain_text("Still forming")
@@ -59,6 +61,12 @@ def test_check_to_snap_gate(page, server_url):
     expect(ripeness).to_contain_text("SO FAR")
     expect(thread).to_contain_text("First pass done")
     expect(thread).to_contain_text("not final yet")
+    expect(gate).to_contain_text("Usually 1–5 minutes")                       # R17: never the model's plan text
+    gate_msg = thread.locator(".msg.asst").filter(has=gate)
+    for raw in ("AGENTMETA", "T-0", "S-E", "VERDICT:", "NEXT STAGE"):
+        expect(gate_msg).not_to_contain_text(raw)
+    # the demo smoke test has no against/for sections: no findings heading at all
+    expect(gate_msg).not_to_contain_text("Here's what stands out so far:")
 
     pin = page.locator("#pin")
     expect(pin).to_be_visible()
@@ -121,6 +129,8 @@ def test_custom_direction(page, server_url):
 
     box = page.locator("#composer-input")
     expect(box).to_have_attribute("placeholder", "What should we look at?")
+    wrap = page.locator(".gate[data-open]").get_by_role("button", name=re.compile("No, wrap up now"))
+    expect(wrap).to_be_enabled()                # an accidental tap does not strand the user
     expect(box).to_be_focused()
     expect(page.get_by_role("button", name="Send")).to_be_enabled()
     box.fill("check who owns the domain")
@@ -130,6 +140,36 @@ def test_custom_direction(page, server_url):
     thread = page.locator("#thread-col")
     expect(thread.locator(".msg.user").nth(1)).to_have_text("check who owns the domain")
     expect(thread.locator(".gate")).to_have_count(2, timeout=STAGE)
+    past = thread.locator(".gate.past")
+    expect(past.locator(".answered")).to_have_text("Answered")
+    expect(past.locator(".reply.chosen")).to_contain_text("Look at something specific…")
+    expect(past).to_have_css("opacity", "1")
+
+
+def test_gate_findings_from_gate_sections(page, server_url):
+    findings = {"against": ["The domain is **3 days old** [1]", "No contact address"],
+                "for": ["Checkout uses a known processor", "A fourth item"],
+                "todo": [], "sources": [], "rest": "<!--AGENTMETA {} -->"}
+
+    def inject(route):
+        if route.request.method != "GET":
+            return route.fallback()
+        job = route.fetch().json()
+        if job.get("status") == "awaiting_gate":
+            job["gate_sections"] = findings
+        return route.fulfill(status=200, content_type="application/json", body=json.dumps(job))
+
+    page.route(re.compile(r"/api/jobs/j_[0-9a-f]+$"), inject)
+    open_app(page, server_url)
+    send(page)
+    gate = open_gate(page)
+    msg = page.locator("#thread-col .msg.asst").filter(has=gate)
+    expect(msg).to_contain_text("Here's what stands out so far:")
+    items = msg.locator("ul.early li")
+    expect(items).to_have_count(3)
+    expect(items.first.locator("strong")).to_have_text("3 days old")
+    expect(items.nth(2)).to_have_text("Checkout uses a known processor")
+    expect(msg).not_to_contain_text("AGENTMETA")
 
 
 def test_gate_double_click_sends_once(page, server_url):

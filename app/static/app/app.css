@@ -368,7 +368,13 @@ html[data-layout="focus"] .steps li { padding: 10px 8px; }
 .now .si { display: flex; margin-top: 2px; }
 .lean { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .lean .dot-s { color: var(--vc, var(--muted)); }
-.gate.past { border-color: var(--line); opacity: .75; }
+/* a past gate keeps full-contrast text (R21): dimmed border, an "Answered" tag, the chosen reply marked */
+.gate.past { border-color: var(--line); }
+.gate.past .reply:disabled { opacity: 1; color: var(--muted); }
+.gate.past .reply.chosen { color: var(--ink); border-color: var(--accent); background: var(--accent-soft); }
+.gate.past .reply.chosen .ico { color: var(--accent-text); }
+.answered { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 6px; border: 1px solid var(--line); font-size: .7em; font-weight: 650; color: var(--muted); vertical-align: .15em; }
+.early { margin-top: 0; }
 details.full { margin: 12px 0; }
 details.full > summary { padding: 11px 0; font-weight: 650; cursor: pointer; }
 .tr-ind { padding: 10px 16px 14px; border-top: 1px solid var(--line); }

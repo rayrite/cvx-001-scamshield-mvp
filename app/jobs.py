@@ -158,6 +158,11 @@ def public_view(job: dict) -> dict:
     gate_entries = [v for v in history if v.get("label") != "final"]
     out["gate_indicators"] = gate_entries[-1].get("indicators") if gate_entries else None
     out["sections"] = report_sections.split(_final_report(job)) if job.get("status") == "done" else None
+    # At a gate: the closing stage's findings, split the same way, so the UI can show
+    # plain "what stands out so far" items instead of raw stage text.
+    log = job.get("stage_log") or []
+    out["gate_sections"] = (report_sections.split(log[-1].get("content", ""))
+                            if job.get("status") == "awaiting_gate" and log else None)
     return out
 
 

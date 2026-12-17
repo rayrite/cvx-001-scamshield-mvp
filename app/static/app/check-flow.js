@@ -13,7 +13,7 @@
 import * as api from "./api.js";
 import { esc, icon, verdictGlyph, BANDS } from "./glyphs.js";
 import { compactRow, gateCard, indicatorCards, SEPARATE_NOTE } from "./indicators-view.js";
-import { evidenceCards, sourcePills, todoList } from "./sections-view.js";
+import { citeChips, evidenceCards, sourcePills, todoList } from "./sections-view.js";
 
 const POLL_MS = 2000;
 const TICK_MS = 1000;
@@ -129,27 +129,17 @@ function stepsFor(round, stage, imageCount) {
 }
 
 /** The step list: before `at` Done, `at` Working…, after it Next or Asks you first. */
-function stepList(steps, at, { cls = "steps", hidden = false } = {}) {
+function stepList(steps, at, { cls = "steps", hidden = false, running = true } = {}) {
   const items = steps.map(([, label, asks], i) => {
     let st;
     let state;
     let word;
     if (i < at) [st, state, word] = [icon("done", "", "dot-s"), "d", "Done"];
-    else if (i === at) [st, state, word] = [icon("run", "", "dot-s"), "run", "Working…"];
+    else if (i === at && running) [st, state, word] = [icon("run", "", "dot-s"), "run", "Working…"];
     else [st, state, word] = [icon("queued", "", "dot-s"), "q", asks ? "Asks you first" : "Next"];
     return `<li class="${state}"><span class="si">${st}</span>${esc(label)}<span class="st">${word}</span></li>`;
   });
   return `<ol class="${cls}"${hidden ? " hidden" : ""}>${items.join("")}</ol>`;
-}
-
-/** The NEXT STAGE plan text of a stage, flattened to one line; null when there is none. */
-function planText(content) {
-  const m = /^NEXT STAGE[^\n]*\n([\s\S]*?)(?=^Reply |^Say |<!--AGENTMETA|$(?![\s\S]))/m.exec(String(content ?? ""));
-  if (!m) return null;
-  const lines = m[1].split("\n").map((l) => l.replace(/^\s*(?:\d+[.)]|[-*])\s*/, "").replace(/[*_`]/g, "").trim()).filter(Boolean);
-  const text = lines.join(" · ");
-  if (!text) return null;
-  return text.length > 200 ? `${text.slice(0, 199).trimEnd()}…` : text;
 }
 
 /** The reply the user gave at gate `i`: remembered from this session, else inferred. */
@@ -193,7 +183,7 @@ function trackerMsg(s, eff, round) {
   return asst(
     '<section class="tracker" aria-label="Check progress">' +
     `<div class="tr-hd">${icon("clock")}<b>Checking ${esc(shortSubject(input.text))}</b>` +
-    `<span class="mono" data-elapsed="${esc(from)}"></span></div>` +
+    `<span class="mono" data-elapsed="${esc(from)}" aria-hidden="true"></span></div>` +
     `<div class="now" role="status" aria-live="polite" data-part="now"><span class="si">${icon("run", "", "dot-s")}</span>` +
     `<p><b>Right now:</b> ${RIGHT_NOW[eff.stage] ?? RIGHT_NOW.intake}<br>` +
     "<small>We’ll pause and ask before any longer search.</small></p></div>" +
@@ -202,7 +192,24 @@ function trackerMsg(s, eff, round) {
     `${compactRow(ind, { phase: "checking", compact: false })}</div></section>`);
 }
 
-function gateMsg(s, i, entry, closer, open) {
+const FINDINGS_MAX = 3;
+const KIND_OF = { [REPLY.dig]: "dig", [REPLY.wrap]: "wrap" };
+
+/**
+ * Up to three plain findings for gate `i` (spec 4.3, ruling R16): the closing stage's
+ * against + for items from the server's `gate_sections`. They exist only while the job
+ * waits at that gate, so they are remembered for when it becomes a past gate.
+ */
+function findingsAt(s, i, open) {
+  if (open && s.job?.gate_sections) {
+    const gs = s.job.gate_sections;
+    const pick = (k) => (Array.isArray(gs[k]) ? gs[k].filter((x) => typeof x === "string" && x.trim()) : []);
+    s.findings.set(i, [...pick("against"), ...pick("for")].slice(0, FINDINGS_MAX));
+  }
+  return s.findings.get(i) ?? [];
+}
+
+function gateMsg(s, i, entry, closer, open, reply) {
   const input = inputOf(s);
   const ind = entry?.indicators ?? null;
   const stage = closer?.entry?.stage ?? "smoke";
@@ -215,22 +222,32 @@ function gateMsg(s, i, entry, closer, open) {
   const lean = band && BANDS[band] ? BANDS[band].label : "still forming";
   const ripe = ind?.ripeness?.level;
 
-  let card = gateCard(ind, {
-    cost: planText(closer?.entry?.content),
-    could: COULD[ripe],
-    id: `gate-${s.jobId ?? "new"}-${i}`,
-  });
-  card = open
-    ? card.replace('<section class="gate"', '<section class="gate" data-open=""')
-    : card.replace('<section class="gate"', '<section class="gate past"')
+  let card = gateCard(ind, { could: COULD[ripe], id: `gate-${s.jobId ?? "new"}-${i}` });
+  if (open) {
+    card = card.replace('<section class="gate"', '<section class="gate" data-open=""');
+  } else {
+    // a past gate: full-contrast text, an "Answered" tag and the chosen reply marked
+    const chosen = reply ? KIND_OF[reply] ?? "custom" : null;
+    card = card.replace('<section class="gate"', '<section class="gate past"')
+      .replace("Your call: dig deeper?</h3>", 'Your call: dig deeper? <span class="answered">Answered</span></h3>')
+      .replaceAll('class="reply pri"', 'class="reply"')
       .replaceAll('<button type="button" class="reply', '<button type="button" disabled class="reply');
+    if (chosen) {
+      card = card.replace(`class="reply" data-decision="${chosen}">`,
+        `class="reply chosen" data-decision="${chosen}">${icon("done")}<span class="sr">Your choice: </span>`);
+    }
+  }
+  const found = findingsAt(s, i, open);
+  const findings = found.length
+    ? `<p>Here's what stands out so far:</p><ul class="early">${found.map((f) => `<li>${citeChips(f, { prefix: `src-${s.jobId}` })}</li>`).join("")}</ul>`
+    : "";
 
   return asst(
     `<button type="button" class="tr-min" aria-expanded="false" data-toggle>${icon("done", "", "dot-s")}` +
     `<span>${pass} — ${doneIdx + 1} of ${steps.length} steps${snap ? " · stopped early on a decisive sign" : ""}</span>` +
     `${took}${icon("chev")}</button>` +
-    stepList(steps, doneIdx + 1, { cls: "steps tr-list", hidden: true }).replace(/<li class="run">([\s\S]*?)<\/li>/, "") +
-    `<div class="a-text"><p class="lean"${band ? ` data-band="${band}"` : ""}>${verdictGlyph(band ?? null, "dot-s", { decorative: true })}` +
+    stepList(steps, doneIdx + 1, { cls: "steps tr-list", hidden: true, running: false }) +
+    `<div class="a-text">${findings}<p class="lean"${band ? ` data-band="${band}"` : ""}>${verdictGlyph(band ?? null, "dot-s", { decorative: true })}` +
     `<b>Leaning: ${esc(lean)}</b> <span class="k">· not final yet</span></p></div>` +
     card);
 }
@@ -356,6 +373,16 @@ function reconcile(s, segs) {
   return added;
 }
 
+/** The elapsed clock ticks only while a stage runs. */
+function syncTicker(s, eff) {
+  if (ACTIVE.has(eff.status)) {
+    s.ticker ??= setInterval(() => s.alive && tick(s), TICK_MS);
+  } else if (s.ticker) {
+    clearInterval(s.ticker);
+    s.ticker = null;
+  }
+}
+
 function tick(s) {
   for (const el of s.ctx.thread.querySelectorAll("[data-elapsed]")) {
     el.textContent = `${mss(since(el.dataset.elapsed))} elapsed`;
@@ -400,18 +427,21 @@ function render(s) {
 
   gates.forEach((entry, i) => {
     const open = i === gates.length - 1 && eff.status === "awaiting_gate";
-    segs.push([`g${i}`, gateMsg(s, i, entry, closers[i], open)]);
     const reply = open ? null : decisionAt(s, i, closers, eff);
+    segs.push([`g${i}`, gateMsg(s, i, entry, closers[i], open, reply)]);
     if (reply) segs.push([`d${i}`, userMsg(reply)]);
   });
   if (ACTIVE.has(eff.status)) segs.push([`r${gates.length}`, trackerMsg(s, eff, gates.length)]);
   else if (eff.status === "done") segs.push(["answer", answerMsg(s)]);
   else if (eff.status === "error") segs.push(["error", errorMsg(s.job?.error ?? s.error)]);
   else if (eff.status === "stopped") segs.push(["stopped", asst('<div class="a-text"><p>This check was stopped.</p></div>')]);
-  if (s.localError && eff.status === "awaiting_gate") segs.push(["lerr", errorMsg(s.localError, { retry: false })]);
+  if (s.localError && eff.status === "awaiting_gate" && gates.length === s.localError.count) {
+    segs.push(["lerr", errorMsg(s.localError.message, { retry: false })]);
+  }
 
   const added = reconcile(s, segs);
   tick(s);
+  syncTicker(s, eff);
   s.ctx.shell.setTitle(shortSubject(input.text));
   renderPin(s);
   setComposer(s, eff);
@@ -449,6 +479,8 @@ function apply(s, job) {
   s.job = job;
   // the decision has run its course once the job reaches a new gate or the end
   if (s.pending && (TERMINAL.has(job.status) || gatesOf(job).length > s.pending.count)) s.pending = null;
+  // a failed decision's message belongs to that gate only
+  if (s.localError && (job.status !== "awaiting_gate" || gatesOf(job).length !== s.localError.count)) s.localError = null;
   render(s);
   schedule(s);
 }
@@ -482,6 +514,7 @@ function disableReplies(s) {
 async function decide(s, decision, label, text) {
   const count = gatesOf(s.job).length;
   s.deciding = true;
+  disableReplies(s);
   s.awaitingCustom = false;
   s.localError = null;
   s.decisions.set(count - 1, label);
@@ -498,7 +531,7 @@ async function decide(s, decision, label, text) {
     if (!s.alive) return;
     s.pending = null;
     s.decisions.delete(count - 1);
-    if (err.status !== 409) s.localError = err.message;
+    if (err.status !== 409) s.localError = { message: err.message, count };
     s.composerState = null;
     await refresh(s);
   } finally {
@@ -508,8 +541,8 @@ async function decide(s, decision, label, text) {
 
 function onReply(s, kind) {
   if (s.deciding || effective(s).status !== "awaiting_gate") return;
-  disableReplies(s);
   if (kind === "custom") {
+    // Dig / wrap stay available: the composer's next send becomes the custom decision
     s.awaitingCustom = true;
     setComposer(s, effective(s));
     s.ctx.composer.focusWith(ASK_PLACEHOLDER);
@@ -572,10 +605,9 @@ function begin(ctx, { jobId = null, input = null } = {}) {
   const s = {
     ctx, jobId, input, job: null, alive: true, timer: null, ticker: null,
     startedAt: new Date().toISOString(), html: new Map(), decisions: new Map(),
-    pending: null, deciding: false, awaitingCustom: false, failures: 0,
+    findings: new Map(), pending: null, deciding: false, awaitingCustom: false, failures: 0,
     error: null, localError: null, composerState: null,
   };
-  s.ticker = setInterval(() => s.alive && tick(s), TICK_MS);
   session = s;
   return s;
 }
@@ -645,6 +677,5 @@ export function sendCustom(text) {
 export function requestStop() {
   const s = session;
   if (!s || s.deciding || effective(s).status !== "awaiting_gate") return;
-  disableReplies(s);
   decide(s, "stop", REPLY.wrap);
 }

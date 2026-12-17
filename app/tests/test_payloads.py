@@ -23,3 +23,12 @@ def test_chat_reply_has_indicators(client):
     assert r["indicators"]["ripeness"]["level"] == "low"
     conv = client.get(f"/api/conversations/{r['conversation_id']}").json()
     assert conv["messages"][-1]["indicators"]["confidence"]["level"] == "high"
+
+
+def test_job_gate_has_gate_sections(client):
+    jid = client.post("/api/jobs", json={"text": "is dealznike-outlet.shop legit?", "worry": "legitimacy"}).json()["id"]
+    j = wait(client, jid, {"awaiting_gate"})
+    assert isinstance(j["gate_sections"], dict)
+    assert {"against", "for", "todo", "sources", "rest"} <= set(j["gate_sections"])
+    client.post(f"/api/jobs/{jid}/gate", json={"decision": "stop"})
+    assert wait(client, jid, {"done"})["gate_sections"] is None
