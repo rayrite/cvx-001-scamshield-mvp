@@ -2,13 +2,157 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ScamShield</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='13'%3E%F0%9F%9B%A1%EF%B8%8F%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="/udl.css">
+<link rel="stylesheet" href="/app/app.css">
 <script src="/udl.js"></script>
+<!-- shared helpers (readImages, md); its header/footer code only runs on pages with #sitenav/#sitefooter -->
+<script src="/app.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js" integrity="sha384-/TQbtLCAerC3jgaim+N78RZSDYV7ryeoBCVqTuzRrFec2akfBkHS7ACQ3PQhvMVi" crossorigin="anonymous" async></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js" integrity="sha384-JEyTNhjM6R1ElGoJns4U2Ln4ofPcqzSsynQkmEc/KGy6336qAZl70tDLufbkla+3" crossorigin="anonymous" async></script>
+<script type="module" src="/app/main.js"></script>
 </head>
 <body>
-<!-- placeholder shell: Task 7 replaces this with the chat-first UI -->
-<main id="app">ScamShield</main>
+<a class="skip" href="#composer-input">Skip to the message box</a>
+
+<div class="app" id="app">
+
+  <nav id="sidebar" class="sb" aria-label="Checks and tools">
+    <div class="sb-top">
+      <a class="brand" href="/app"><span class="mark" data-icon="shield"></span>ScamShield</a>
+      <button type="button" class="icon-btn sb-close" data-act="close-drawer" aria-label="Close menu" data-icon="x"></button>
+    </div>
+    <button type="button" class="new-btn" data-act="new"><span data-icon="edit"></span>New check</button>
+    <div class="sb-sec sb-search">
+      <label class="sr" for="history-search">Search past checks</label>
+      <span class="sb-search-ico" data-icon="search"></span>
+      <input id="history-search" type="search" placeholder="Search past checks" autocomplete="off">
+    </div>
+    <div class="sb-scroll">
+      <div class="sb-sec" role="group" aria-labelledby="start-h">
+        <div class="sb-h" id="start-h">Start with</div>
+        <button type="button" class="sb-item" data-mode="check"><span data-icon="store"></span><span class="t">Store, ad or message</span></button>
+        <button type="button" class="sb-item" data-mode="skill:recall-check"><span data-icon="recall"></span><span class="t">Product recall</span></button>
+        <button type="button" class="sb-item" data-mode="skill:corpcheck"><span data-icon="bldg"></span><span class="t">Company background</span></button>
+        <button type="button" class="sb-item" data-mode="skill:product-dig"><span data-icon="box"></span><span class="t">Product deep-dig</span></button>
+      </div>
+      <div class="sb-sec" role="group" aria-labelledby="history-h">
+        <div class="sb-h" id="history-h">Your checks</div>
+        <div id="history" class="history"></div>
+      </div>
+    </div>
+    <div class="sb-foot">
+      <a class="sb-item" id="learn-link" href="/learn"><span data-icon="book"></span><span class="t">Learn the warning signs</span></a>
+      <div class="vsw-sec">
+        <div class="sb-h" id="drawer-view-h">View</div>
+        <div class="vsw" role="radiogroup" aria-labelledby="drawer-view-h" data-switch="view"></div>
+      </div>
+      <button type="button" class="sb-item" data-act="settings"><span data-icon="gear"></span><span class="t">Settings &amp; reading size</span></button>
+    </div>
+  </nav>
+  <div class="scrim" data-act="close-drawer" hidden></div>
+
+  <div class="main">
+    <header class="top">
+      <button type="button" class="icon-btn menu-btn" data-act="open-drawer" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false" data-icon="menu"></button>
+      <a class="brand top-brand" href="/app"><span class="mark" data-icon="shield"></span>ScamShield</a>
+      <span class="ttl" id="title" hidden></span>
+      <span class="sp"></span>
+      <span class="badge" id="demo-badge" title="No live research — canned demo answers" hidden><i aria-hidden="true"></i>Demo mode</span>
+      <button type="button" class="ghost sheet-open" data-act="report-sheet"><span data-icon="panel"></span>View full report</button>
+      <div class="vsw top-vsw" role="radiogroup" aria-label="View" data-switch="view"></div>
+      <button type="button" class="icon-btn new-top" data-act="new" aria-label="New check" data-icon="edit"></button>
+    </header>
+    <div class="pin" id="pin" aria-label="Pinned summary" role="region" hidden></div>
+
+    <main id="main" class="stage">
+      <section id="empty" class="hero" aria-labelledby="hero-title">
+        <h1 id="hero-title" class="disp"><span class="h-focus">What would you like to check today?</span><span class="h-classic">Not sure about something? Let's check it together.</span></h1>
+        <p class="lead">Paste a link, a message, or a screenshot. We'll tell you what we find in plain words.</p>
+        <div id="hero-slot" class="hero-slot"></div>
+        <div class="sugs" id="suggestions"></div>
+        <p class="privacy"><span data-icon="lock"></span> We never open links on your device. Screenshots are shrunk before they leave your browser.</p>
+      </section>
+
+      <div id="thread" class="thread" role="log" aria-live="polite" aria-label="Conversation" hidden>
+        <div class="col" id="thread-col"></div>
+      </div>
+
+      <div class="cdock" id="dock">
+        <form id="composer" class="composer-box" novalidate>
+          <label class="c-label" for="composer-input"><span class="l-empty">What would you like to check?</span><span class="l-thread">Your message</span></label>
+          <div class="composer">
+            <div class="c-thumbs" id="composer-thumbs" hidden></div>
+            <textarea id="composer-input" rows="1" placeholder="Paste a link, a message, or describe what you saw…"></textarea>
+            <div class="c-row">
+              <div class="c-tools">
+              <button type="button" class="chip" data-act="attach" aria-label="Add screenshot"><span data-icon="clip"></span><span class="cl">Add screenshot</span></button>
+              <input type="file" id="composer-file" accept="image/*" multiple hidden>
+              <span class="chip pick">
+                <span data-icon="store" class="pick-ico"></span>
+                <label class="sr" for="composer-mode">What to check</label>
+                <select id="composer-mode">
+                  <option value="check">Store, ad or message</option>
+                  <option value="skill:recall-check">Product recall</option>
+                  <option value="skill:corpcheck">Company background</option>
+                  <option value="skill:product-dig">Product deep-dig</option>
+                </select>
+                <span data-icon="chev" class="pick-chev"></span>
+              </span>
+              <span class="chip pick" id="composer-worry-chip">
+                <label class="pick-k" for="composer-worry">Worry:</label>
+                <select id="composer-worry">
+                  <option value="legitimacy">Is it legit?</option>
+                  <option value="counterfeit">Is it fake?</option>
+                  <option value="non-delivery">Will it arrive?</option>
+                  <option value="payment-safety">Is paying safe?</option>
+                </select>
+                <span data-icon="chev" class="pick-chev"></span>
+              </span>
+              </div>
+              <span class="c-end">
+                <button type="button" class="icon-btn mic" data-act="mic" aria-label="Speak instead of typing" aria-pressed="false" data-icon="mic" hidden></button>
+                <button type="submit" class="send" aria-label="Send" data-icon="up"></button>
+              </span>
+            </div>
+          </div>
+          <p class="c-foot">ScamShield gives evidence, not guarantees. Not legal or financial advice.</p>
+        </form>
+      </div>
+    </main>
+  </div>
+
+  <aside id="report" class="rp" aria-labelledby="report-h">
+    <div class="rp-hd"><span data-icon="panel"></span><b id="report-h">Report</b></div>
+    <div id="report-body" class="rp-body">
+      <div class="rp-empty"><div><div class="big" data-icon="panel"></div><b>Your report builds here</b><p>As we check, findings, the verdict and every source collect in this panel, ready to save or share.</p></div></div>
+    </div>
+  </aside>
+</div>
+
+<dialog id="settings" class="dlg" aria-labelledby="settings-h">
+  <div class="dlg-hd"><h2 id="settings-h">Settings</h2><button type="button" class="icon-btn" data-act="close-dialog" aria-label="Close settings" data-icon="x"></button></div>
+  <div class="dlg-body">
+    <div class="set">
+      <div class="set-h" id="set-view-h">View</div>
+      <div class="vsw" role="radiogroup" aria-labelledby="set-view-h" data-switch="view"></div>
+    </div>
+    <div class="set">
+      <div class="set-h" id="set-size-h">Reading size</div>
+      <div class="vsw" role="radiogroup" aria-labelledby="set-size-h" data-switch="size"></div>
+    </div>
+    <div class="set">
+      <div class="set-h" id="set-theme-h">Theme</div>
+      <div class="vsw" role="radiogroup" aria-labelledby="set-theme-h" data-switch="theme"></div>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="sheet" class="dlg sheet" aria-labelledby="sheet-h">
+  <div class="dlg-hd"><h2 id="sheet-h">Full report</h2><button type="button" class="icon-btn" data-act="close-dialog" aria-label="Close report" data-icon="x"></button></div>
+  <div class="dlg-body" id="sheet-body"></div>
+</dialog>
 </body>
 </html>
