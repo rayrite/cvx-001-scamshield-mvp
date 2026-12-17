@@ -7,8 +7,8 @@
 
 import { esc, icon } from "./glyphs.js";
 
-const NONE_FOR = "We looked for signs in its favor and found none.";
-const NONE_AGAINST = "We looked for warning signs and found none.";
+export const NONE_FOR = "We looked for signs in its favor and found none.";
+export const NONE_AGAINST = "We looked for warning signs and found none.";
 
 const items = (list) =>
   Array.isArray(list) ? list.filter((s) => typeof s === "string" && s.trim()) : [];

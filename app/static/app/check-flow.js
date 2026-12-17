@@ -7,13 +7,16 @@
 // touched, and the live tracker is patched part by part, so its `role=status` line
 // stays the same node and the log does not re-announce the whole conversation.
 //
-// ctx = {thread: #thread-col, shell, composer}. One check is open at a time; leaving it
-// (leaveCheck) stops polling and makes every pending callback a no-op.
+// ctx = {thread: #thread-col, shell, composer, startChat?, quick?}. One check is open at a
+// time; leaving it (leaveCheck) stops polling and makes every pending callback a no-op.
+// `startChat({mode, text})` opens a chat from a follow-up chip; chat-flow.js reuses the
+// message markup and the segment reconciler exported below.
 
 import * as api from "./api.js";
+import { FOLLOW_UPS, messageActions, plainText } from "./actions.js";
 import { esc, icon, verdictGlyph, BANDS } from "./glyphs.js";
-import { compactRow, gateCard, indicatorCards, SEPARATE_NOTE } from "./indicators-view.js";
-import { citeChips, evidenceCards, sourcePills, todoList } from "./sections-view.js";
+import { compactRow, gateCard, indicatorCards, RIPE_COPY, SEPARATE_NOTE } from "./indicators-view.js";
+import { citeChips, evidenceCards, NONE_AGAINST, NONE_FOR, sourcePills, todoList } from "./sections-view.js";
 
 const POLL_MS = 2000;
 const TICK_MS = 1000;
@@ -160,18 +163,20 @@ function decisionAt(s, i, closers, eff) {
 
 // ------------------------------------------------------------------ markup
 
-const asst = (inner, cls = "") =>
+export const asst = (inner, cls = "") =>
   `<div class="msg asst${cls}"><div class="a-av">${icon("shield")}</div>` +
   `<div class="a-body"><div class="a-name">ScamShield</div>${inner}</div></div>`;
 
-function userMsg(text, { images = [], imageCount = 0 } = {}) {
+/** The user's bubble: screenshots, an optional quoted context (a follow-up chat), the text. */
+export function userMsg(text, { images = [], imageCount = 0, quote = null } = {}) {
   let att = "";
   if (images.length) {
     att = `<div class="u-imgs">${images.map((src, i) => `<img src="${esc(src)}" alt="Screenshot ${i + 1}">`).join("")}</div>`;
   } else if (imageCount) {
     att = `<div class="attach">${icon("clip")}<span>${imageCount === 1 ? "1 screenshot" : `${imageCount} screenshots`}</span></div>`;
   }
-  return `<div class="msg user"><div class="u-bub">${att}${esc(text)}</div></div>`;
+  const q = quote ? `<blockquote class="u-quote">${esc(quote)}</blockquote>` : "";
+  return `<div class="msg user"><div class="u-bub">${att}${q}${esc(text)}</div></div>`;
 }
 
 function trackerMsg(s, eff, round) {
@@ -263,6 +268,11 @@ function uniqueSources(job) {
   return [...seen.values()];
 }
 
+function snapshotDate(job) {
+  const when = new Date(job.updated ?? Date.now());
+  return Number.isNaN(when.getTime()) ? "" : when.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
 function answerMsg(s) {
   const job = s.job;
   const ind = job.indicators ?? null;
@@ -283,22 +293,13 @@ function answerMsg(s) {
     `${indicatorCards(ind, { phase: "final", gateInd: job.gate_indicators ?? null })}` +
     `<p class="why3">${SEPARATE_NOTE}</p></div>`;
 
-  const hasItems = ["against", "for", "todo", "sources"].some((k) => Array.isArray(sections[k]) && sections[k].length);
   let pills = sourcePills(sections, { prefix: `src-${job.id ?? s.jobId}` });
   if (!pills && sources.length) {
     pills = sourcePills({
       sources: sources.map((src, i) => ({ n: i + 1, title: src.title || src.media || null, url: src.link || null })),
     }, { prefix: `src-${job.id ?? s.jobId}` });
   }
-  const rest = typeof sections.rest === "string" ? sections.rest.trim() : "";
-  // model markdown is rendered only when it can be sanitized (md() needs DOMPurify)
-  const md = typeof globalThis.md === "function" && globalThis.DOMPurify ? globalThis.md : null;
-  const full = rest
-    ? `<details class="full"${hasItems ? "" : " open"}><summary>Full report</summary>` +
-      `<div class="a-text">${md ? md(rest) : `<pre>${esc(rest)}</pre>`}</div></details>`
-    : "";
-  const when = new Date(job.updated ?? Date.now());
-  const date = Number.isNaN(when.getTime()) ? "" : when.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  const date = snapshotDate(job);
 
   return asst(
     `<button type="button" class="tr-min" aria-expanded="false" data-toggle>${icon("done", "", "dot-s")}` +
@@ -308,9 +309,87 @@ function answerMsg(s) {
     verdict +
     evidenceCards(sections, { prefix: `src-${job.id ?? s.jobId}` }) +
     todoList(sections, { prefix: `src-${job.id ?? s.jobId}` }) +
-    pills + full +
-    `<p class="caveat">${icon("lock")} This is a snapshot of public evidence on ${esc(date)}, not a guarantee.</p>`,
+    pills + fullReport(sections) +
+    `<p class="caveat">${icon("lock")} This is a snapshot of public evidence on ${esc(date)}, not a guarantee.</p>` +
+    '<div class="act-slot" data-slot="answer"></div>',
     " answer");
+}
+
+/**
+ * What no section claimed, as sanitized markdown under "Full report" (spec 4.4): open when
+ * the report had no section items at all. Model markdown is rendered only when it can be
+ * sanitized (md() needs DOMPurify); otherwise it is shown as escaped text.
+ */
+export function fullReport(sections) {
+  const hasItems = ["against", "for", "todo", "sources"].some((k) => Array.isArray(sections?.[k]) && sections[k].length);
+  const rest = typeof sections?.rest === "string" ? sections.rest.trim() : "";
+  if (!rest) return "";
+  const md = typeof globalThis.md === "function" && globalThis.DOMPurify ? globalThis.md : null;
+  return `<details class="full"${hasItems ? "" : " open"}><summary>Full report</summary>` +
+    `<div class="a-text">${md ? md(rest) : `<pre>${esc(rest)}</pre>`}</div></details>`;
+}
+
+const cap = (lvl) => (lvl ? lvl[0].toUpperCase() + lvl.slice(1) : "Not reported");
+
+/**
+ * The answer as plain text, for Copy and Read aloud: the verdict, the two other
+ * indicators, each evidence list, what to do, and (unless it is to be spoken) the sources.
+ */
+function answerText(job, { speech = false } = {}) {
+  const ind = job.indicators ?? null;
+  const sec = job.sections ?? {};
+  const band = ind?.verdict?.band && BANDS[ind.verdict.band] ? ind.verdict.band : null;
+  const ripe = ind?.ripeness?.level;
+  const md = (x) => plainText(x, { urls: !speech });
+  const rowsOf = (entries) => (Array.isArray(entries) ? entries : []).filter((e) => typeof e === "string" && e.trim());
+  const list = (title, entries, { numbered = false, none = null } = {}) => {
+    const rows = rowsOf(entries);
+    if (!rows.length) return none ? [`${title}\n${none}`] : [];
+    return [`${title}\n${rows.map((e, i) => `${numbered ? `${i + 1}.` : "-"} ${md(e)}`).join("\n")}`];
+  };
+  // like the cards, a side with nothing says so as long as the other side has something
+  const evidence = rowsOf(sec.against).length || rowsOf(sec.for).length;
+  const parts = [
+    band ? BANDS[band].label : "Not reported",
+    `How sure we are: ${cap(ind?.confidence?.level)}. Worth digging more? ${ripe ? RIPE_COPY[ripe].say : "Not reported"}.`,
+    ...list("What counts against it", sec.against, { none: evidence ? NONE_AGAINST : null }),
+    ...list("What counts for it", sec.for, { none: evidence ? NONE_FOR : null }),
+    ...list("What to do now", sec.todo, { numbered: true }),
+  ];
+  const srcs = (Array.isArray(sec.sources) ? sec.sources : []).filter((x) => x && typeof x === "object");
+  if (!speech && srcs.length) {
+    parts.push(`Sources\n${srcs.map((x, i) => `${x.n ?? i + 1}. ${x.title || x.url || "Source"}${x.url ? ` (${x.url})` : ""}`).join("\n")}`);
+  }
+  if (!parts.some((p) => p.startsWith("What "))) parts.push(md(sec.rest ?? ""));
+  parts.push(`This is a snapshot of public evidence on ${snapshotDate(job)}, not a guarantee.`);
+  return parts.filter(Boolean).join("\n\n");
+}
+
+/** The earlier verdict, quoted as the first lines of a follow-up chat (spec 4.4). */
+function verdictQuote(s) {
+  const ind = s.job.indicators ?? null;
+  const band = ind?.verdict?.band && BANDS[ind.verdict.band] ? ind.verdict.band : null;
+  const subject = shortSubject(inputOf(s).text).replace(/\s+/g, " ");
+  return `> Earlier check of "${subject}": ${band ? BANDS[band].label : "Not reported"}. ` +
+    `How sure: ${cap(ind?.confidence?.level)} · Dig more: ${cap(ind?.ripeness?.level)}.`;
+}
+
+/** Message actions and follow-up chips under the answer (once; a re-render keeps them). */
+function mountActions(s) {
+  if (!s.alive || s.job?.status !== "done") return;
+  const slot = s.ctx.thread.querySelector('[data-slot="answer"]');
+  if (!slot || slot.dataset.mounted) return;
+  const id = s.job.id ?? s.jobId;
+  const canChat = typeof s.ctx.startChat === "function" && s.ctx.quick !== false;
+  messageActions(slot, {
+    id,
+    text: answerText(s.job),
+    spoken: answerText(s.job, { speech: true }),
+    reportUrl: `/api/jobs/${encodeURIComponent(id)}/report`,
+    title: `ScamShield check: ${shortSubject(inputOf(s).text)}`,
+    followUps: canChat ? FOLLOW_UPS.check : [],
+    onFollowUp: (label) => s.ctx.startChat({ mode: "quick:scamshield", text: `${verdictQuote(s)}\n\n${label}` }),
+  });
 }
 
 function errorMsg(message, { retry = true } = {}) {
@@ -346,7 +425,7 @@ function patch(el, next) {
 }
 
 /** Bring ctx.thread in line with `segs` ([key, html] in order); returns the first new segment. */
-function reconcile(s, segs) {
+export function reconcile(s, segs) {
   const col = s.ctx.thread;
   const keys = new Set(segs.map(([k]) => k));
   for (const el of [...col.children]) {
@@ -445,6 +524,7 @@ function render(s) {
   s.ctx.shell.setTitle(shortSubject(input.text));
   renderPin(s);
   setComposer(s, eff);
+  mountActions(s);
 
   // a new message scrolls into view from its top, so a gate shows its question and
   // replies and the answer shows its verdict first
@@ -452,7 +532,7 @@ function render(s) {
 }
 
 /** Scroll the thread (only the thread, never the page) so `el` starts at its top. */
-function scrollToTop(el) {
+export function scrollToTop(el) {
   const scroller = el.closest(".thread");
   if (!scroller) return;
   scroller.scrollTop += el.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 8;
@@ -477,6 +557,11 @@ function apply(s, job) {
     if (typeof job.updated === "string" && typeof cur.updated === "string" && job.updated < cur.updated) return;
   }
   s.job = job;
+  // the history list shows each check's status and indicators: tell it when they change
+  // (the first snapshot of an opened check is silent: nothing changed)
+  const histKey = `${job.status}|${gatesOf(job).length}`;
+  if (s.histKey !== undefined && s.histKey !== histKey) document.dispatchEvent(new Event("history:changed"));
+  s.histKey = histKey;
   // the decision has run its course once the job reaches a new gate or the end
   if (s.pending && (TERMINAL.has(job.status) || gatesOf(job).length > s.pending.count)) s.pending = null;
   // a failed decision's message belongs to that gate only
@@ -607,6 +692,8 @@ function begin(ctx, { jobId = null, input = null } = {}) {
     startedAt: new Date().toISOString(), html: new Map(), decisions: new Map(),
     findings: new Map(), pending: null, deciding: false, awaitingCustom: false, failures: 0,
     error: null, localError: null, composerState: null,
+    // a new check announced itself to the history list as queued; an opened one has no baseline
+    histKey: input ? "queued|0" : undefined,
   };
   session = s;
   return s;

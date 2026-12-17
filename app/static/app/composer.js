@@ -154,12 +154,13 @@ export function mountComposer(form, { onSend = () => {}, onStop = () => {} } = {
   return {
     /**
      * While running, the send button is Stop (it calls onStop) and Enter does not send.
-     * `canStop: false` disables Stop and shows `title` as its tooltip (spec 4.2).
+     * `canStop: false` disables Stop and shows `title` as its tooltip (spec 4.2); `label`
+     * is its accessible name (a chat that is waiting for an answer has nothing to stop).
      */
-    setRunning(on, { canStop = true, title = "" } = {}) {
+    setRunning(on, { canStop = true, title = "", label = "Stop the check" } = {}) {
       running = Boolean(on);
       send.classList.toggle("stop", running);
-      send.setAttribute("aria-label", running ? "Stop the check" : "Send");
+      send.setAttribute("aria-label", running ? label : "Send");
       send.innerHTML = icon(running ? "stop" : "up");
       send.disabled = running && !canStop;
       if (running && !canStop && title) send.title = title;

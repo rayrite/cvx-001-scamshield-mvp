@@ -49,8 +49,14 @@ export function sendChat({ mode, text, images = [], conversation_id = null }) {
   return call("/api/chat", { method: "POST", body: { mode, text, images, conversation_id } });
 }
 
+/** A stored chat: {id, mode, title, messages:[{role, content, sources?, indicators?, sections?}]}. */
 export function getConversation(id) {
   return call(`/api/conversations/${encodeURIComponent(id)}`);
+}
+
+/** Delete a chat (checks cannot be deleted). */
+export function deleteConversation(id) {
+  return call(`/api/conversations/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
 /** Checks and chats merged, newest first: {items:[{kind,id,title,created,status,indicators}]}. */

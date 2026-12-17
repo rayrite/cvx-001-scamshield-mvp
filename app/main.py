@@ -11,7 +11,7 @@ API (all JSON unless noted):
 - POST /api/chat                one chat turn {mode, text, images?, conversation_id?}
 - GET  /api/conversations       recent conversations
 - GET  /api/history             checks + chats merged, newest first (?limit=50)
-- GET  /api/conversations/{id}  full conversation (messages + sources)
+- GET  /api/conversations/{id}  full conversation (messages + sources; assistant messages gain `sections`)
 - DELETE /api/conversations/{id}
 - GET  /api/wikis               Learning Center menu (scans content/wikis)
 - GET  /api/spas                SPA menu (scans content/spas — add/remove HTML
@@ -393,7 +393,12 @@ async def conversation(cid: str):
     conv = chatstore.load(chatstore.safe_id(cid))
     if not conv:
         raise HTTPException(404, "no such conversation")
-    return conv
+    # A reopened chat renders the same sections as the live reply did. They are
+    # computed here, on read: the stored file never holds them.
+    messages = [{**m, "sections": report_sections.split(m.get("content") or "")}
+                if m.get("role") == "assistant" else m
+                for m in conv.get("messages", [])]
+    return {**conv, "messages": messages}
 
 
 @app.delete("/api/conversations/{cid}")

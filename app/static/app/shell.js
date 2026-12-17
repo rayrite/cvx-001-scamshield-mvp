@@ -218,14 +218,6 @@ export function mountShell(root, { prefs = {}, demo = false } = {}) {
     }
   });
 
-  // filter past checks by title as the user types
-  $("#history-search").addEventListener("input", (e) => {
-    const q = e.target.value.trim().toLowerCase();
-    for (const item of root.querySelectorAll("#history .sb-item")) {
-      item.hidden = q !== "" && !item.textContent.toLowerCase().includes(q);
-    }
-  });
-
   tablet.addEventListener("change", render);
   wide.addEventListener("change", render);
   render();

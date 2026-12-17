@@ -32,3 +32,34 @@ def test_job_gate_has_gate_sections(client):
     assert {"against", "for", "todo", "sources", "rest"} <= set(j["gate_sections"])
     client.post(f"/api/jobs/{jid}/gate", json={"decision": "stop"})
     assert wait(client, jid, {"done"})["gate_sections"] is None
+
+
+def test_conversation_messages_carry_sections(client):
+    """R5: a reopened chat renders the same sections as the live reply, computed on read."""
+    import json
+
+    import chatstore
+
+    conv = chatstore.new_conversation("skill:corpcheck")
+    chatstore.add_message(conv, "user", "## Red flags is not a heading in a user message")
+    chatstore.add_message(
+        conv, "assistant",
+        "Intro line.\n\n## Red flags\n- Fake reviews [1]\n\n## Sources\n1. [BBB](https://www.bbb.org/x)\n")
+    body = client.get(f"/api/conversations/{conv['id']}").json()
+
+    user, reply = body["messages"]
+    assert "sections" not in user
+    assert reply["sections"]["against"] == ["Fake reviews [1]"]
+    assert reply["sections"]["sources"] == [{"n": 1, "title": "BBB", "url": "https://www.bbb.org/x"}]
+    assert reply["sections"]["rest"] == "Intro line."
+    assert reply["content"].startswith("Intro line.")           # the stored text is untouched
+
+    stored = json.loads((chatstore.CHATS_DIR / f"{conv['id']}.json").read_text(encoding="utf-8"))
+    assert all("sections" not in m for m in stored["messages"])  # computed on read, never written
+
+
+def test_conversation_sections_match_the_live_reply(client):
+    r = client.post("/api/chat", json={"mode": "skill:corpcheck", "text": "Acme Corp"}).json()
+    body = client.get(f"/api/conversations/{r['conversation_id']}").json()
+    assert body["messages"][-1]["sections"] == r["sections"]
+    assert body["messages"][-1]["indicators"] == r["indicators"]

@@ -3,11 +3,14 @@
 // Sets <html data-ready="1"> when boot is done (the e2e tests wait for it).
 
 import { applyPrefs, readPrefs } from "./prefs.js";
-import { esc, icon, verdictGlyph } from "./glyphs.js";
+import { icon } from "./glyphs.js";
 import { mountShell } from "./shell.js";
 import { mountComposer } from "./composer.js";
 import { history as fetchHistory } from "./api.js";
+import { stopSpeaking } from "./actions.js";
 import { customPending, leaveCheck, newCheck, requestStop, runCheck, sendCustom } from "./check-flow.js";
+import { chatContinues, leaveChat, runChat, sendMessage } from "./chat-flow.js";
+import { filterHistory, renderHistory } from "./history.js";
 
 const html = document.documentElement;
 const $ = (sel) => document.querySelector(sel);
@@ -22,33 +25,16 @@ const SUGGESTIONS = [
 const PLACEHOLDER = { empty: "Paste a link, a message, or describe what you saw…", thread: "Ask a follow-up…" };
 
 // Conversation controllers, keyed by the `?c=<kind>:<id>` prefix, each called as
-// fn(ctx, id) and resolved after the first render. `chat` is a placeholder until Task 9.
+// fn(ctx, id) and resolved after the first render.
 const routes = {
   check: (ctx, id) => runCheck(ctx, { jobId: id }),
-  chat: async () => {},
+  chat: (ctx, id) => runChat(ctx, { conversationId: id }),
 };
 
 async function getJSON(path) {
   const resp = await fetch(path);
   if (!resp.ok) throw new Error(`${path}: HTTP ${resp.status}`);
   return resp.json();
-}
-
-// Placeholder history list (Task 9's history.js renderHistory(listEl, items, {activeId})
-// replaces it): one button per item with its verdict glyph, newest first.
-function renderHistory(listEl, items, { activeId } = {}) {
-  if (!items.length) {
-    listEl.innerHTML = '<p class="sb-none">No checks yet.</p>';
-    return;
-  }
-  listEl.innerHTML = items.map((it) => {
-    const running = it.status === "queued" || it.status === "running";
-    const band = it.indicators?.verdict?.band ?? null;
-    const glyph = running ? icon("run", "Checking", "dot-s") : verdictGlyph(band, "dot-s");
-    const on = it.id === activeId ? ' aria-current="page"' : "";
-    return `<button type="button" class="sb-item" data-kind="${esc(it.kind)}" data-id="${esc(it.id)}"${on}>` +
-      `<span class="st">${glyph}</span><span class="t">${esc(it.title || "Untitled check")}</span></button>`;
-  }).join("");
 }
 
 function parseRoute(search) {
@@ -73,37 +59,53 @@ async function boot() {
     onSend({ text, images, mode, worry }) {
       // the open gate asked "What should we look at?": this text is the custom decision
       if (customPending()) return sendCustom(text);
+      // a message typed while a chat is open belongs to that chat (false when it is busy)
+      if (chatContinues(mode)) return sendMessage(text, images);
       if (mode === "check") {
         startCheck({ text, images, worry });
         return true;
       }
-      // Placeholder until Task 9 sends chat skills to /api/chat: echo the user bubble.
-      enterThread();
-      const imgs = images.length
-        ? `<div class="u-imgs">${images.map((src, i) => `<img src="${esc(src)}" alt="Screenshot ${i + 1}">`).join("")}</div>`
-        : "";
-      col.insertAdjacentHTML("beforeend", `<div class="msg user"><div class="u-bub">${imgs}${esc(text)}</div></div>`);
-      $("#thread").scrollTop = $("#thread").scrollHeight;
+      startChat({ mode, text, images });
+      return true;
     },
     onStop() {
       requestStop();
     },
   });
 
-  const ctx = { thread: col, shell, composer };
+  // startChat and home are for the flows: a follow-up chip starts a chat, a deleted chat
+  // goes back to the empty state. quick: false once the features say quick chats are off.
+  const ctx = { thread: col, shell, composer, quick: true, startChat: (input) => startChat(input), home };
 
-  // A new staged check always opens a fresh conversation (spec 4.2).
-  function startCheck(input) {
+  // A new conversation (a staged check, a chat skill, a follow-up chip's quick check)
+  // always starts on a clean thread (spec 4.2).
+  function freshThread() {
     leaveCheck();
+    leaveChat();
+    stopSpeaking();
     col.replaceChildren();
     enterThread();
     composer.setPlaceholder(PLACEHOLDER.thread);
+  }
+  function startCheck(input) {
+    freshThread();
     newCheck(ctx, input);
+  }
+  function startChat(input) {
+    freshThread();
+    runChat(ctx, input);
+  }
+
+  function home() {
+    go(null);
+    textarea.focus();
   }
 
   // ---------------------------------------------------------------- empty state <-> thread
   function showEmpty() {
     leaveCheck();
+    leaveChat();
+    stopSpeaking();
     col.innerHTML = "";
     $("#thread").hidden = true;
     $("#empty").hidden = false;
@@ -137,23 +139,34 @@ async function boot() {
 
   // ---------------------------------------------------------------- history
   const historyEl = $("#history");
+  let historyLoads = 0;          // only the newest request may draw (events can overlap)
   async function loadHistory() {
+    const mine = ++historyLoads;
     try {
       const data = await fetchHistory(50);
-      renderHistory(historyEl, data.items ?? [], { activeId: parseRoute(location.search)?.id });
+      if (mine === historyLoads) renderHistory(historyEl, data.items ?? [], { activeId: parseRoute(location.search)?.id });
     } catch {
-      historyEl.innerHTML = '<p class="sb-none">Past checks could not be loaded.</p>';
+      if (mine === historyLoads) historyEl.innerHTML = '<p class="sb-none">Past checks could not be loaded.</p>';
+    }
+  }
+  // the open conversation is marked without waiting for a reload of the list
+  function markActive(id) {
+    for (const row of historyEl.querySelectorAll(".sb-item[data-id]")) {
+      if (row.dataset.id === id) row.setAttribute("aria-current", "page");
+      else row.removeAttribute("aria-current");
     }
   }
   historyEl.addEventListener("click", (e) => {
     const item = e.target.closest("[data-kind][data-id]");
     if (item) go({ kind: item.dataset.kind, id: item.dataset.id });
   });
+  $("#history-search").addEventListener("input", (e) => filterHistory(historyEl, e.target.value));
   // flows announce a new or changed conversation with this event
   document.addEventListener("history:changed", loadHistory);
 
   // ---------------------------------------------------------------- routing
   async function open(route) {
+    markActive(route?.id);
     if (!route || !routes[route.kind]) {
       showEmpty();
       return;
@@ -193,6 +206,7 @@ async function boot() {
   // flags: drop what is switched off (an unknown flag counts as on)
   const eff = features.effective ?? {};
   const unavailable = (mode) => (mode === "check" ? eff.check === false : eff.chat === false);
+  ctx.quick = eff.quick !== false;
   for (const opt of [...$("#composer-mode").options]) if (unavailable(opt.value)) opt.remove();
   composer.setMode($("#composer-mode").value);
   for (const el of document.querySelectorAll("#sidebar [data-mode]")) el.hidden = unavailable(el.dataset.mode);
