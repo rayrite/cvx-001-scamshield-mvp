@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import json
+import os
 import re
 
 import httpx
@@ -25,7 +26,7 @@ import jobs
 import skillkit
 import zai
 
-DEMO = "ZAI_API_KEY" not in __import__("os").environ
+DEMO = os.getenv("SCAMSHIELD_FORCE_DEMO") == "1" or "ZAI_API_KEY" not in os.environ
 
 
 # --- AGENTMETA parsing (lenient; defaults keep the machine moving) -------------
