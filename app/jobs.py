@@ -20,6 +20,8 @@ import secrets
 from pathlib import Path
 from typing import Any
 
+import report_sections
+
 DATA_DIR = Path(os.getenv("DATA_DIR", Path(__file__).parent / "data"))
 JOBS_DIR = DATA_DIR / "jobs"
 REPORTS_DIR = DATA_DIR / "reports"
@@ -153,4 +155,15 @@ def public_view(job: dict) -> dict:
     # verdict) was based on, still readable once the job is done.
     gate_entries = [v for v in history if v.get("label") != "final"]
     out["gate_indicators"] = gate_entries[-1].get("indicators") if gate_entries else None
+    out["sections"] = report_sections.split(_final_report(job)) if job.get("status") == "done" else None
     return out
+
+
+def _final_report(job: dict) -> str:
+    """The markdown of a finished check. The consolidate stage keeps the real
+    report in ``job["report"]`` (its stage-log entry is only a placeholder);
+    the last stage-log entry is the fallback for a job without one."""
+    if job.get("report"):
+        return job["report"]
+    log = job.get("stage_log") or []
+    return log[-1].get("content", "") if log else ""

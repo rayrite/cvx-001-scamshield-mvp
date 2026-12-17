@@ -61,6 +61,7 @@ import features
 import indicators
 import jobs
 import orchestrator
+import report_sections
 import udl
 import zai
 
@@ -342,6 +343,7 @@ async def chat(chat_in: ChatIn, x_auth_token: str | None = Header(default=None))
         "reply": reply, "sources": sources, "demo": demo,
         "turns_left": chatstore.MAX_TURNS - turn,
         "indicators": reply_indicators,
+        "sections": report_sections.split(reply),
     }
 
 
