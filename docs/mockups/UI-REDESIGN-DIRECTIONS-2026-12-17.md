@@ -90,7 +90,9 @@ landing page point to it, `/check` and `/chat` redirect (307) there, and the old
 and `/chat/classic`. The pytest, Playwright and node suites cover it, including no horizontal overflow at 1280,
 1024, 768 and 390 px and a name and a 44 px target on every control.
 
-Lighthouse scores: pending
+Lighthouse scores: Accessibility 100 / Best Practices 100 on /app in Focus (desktop + mobile), Classic and
+Report (finished answer), Chrome Lighthouse via DevTools, 2026-12-17; SEO 75–90 (no meta description).
+`/app` has had a meta description since (not re-measured).
 
 ## 6. Wave 3 — chat-first (ChatGPT / Claude-style)
 
