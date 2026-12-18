@@ -20,7 +20,7 @@ UDL_FILE = Path(__file__).parent / "udl.json"
 
 DEFAULT: dict = {
     "name": "ScamShield House",
-    "mode": "auto",                      # auto | light | dark
+    "mode": "dark",                      # auto | light | dark
     "colors": {
         "light": {
             "bg": "#f4f6f9", "card": "#ffffff", "ink": "#1b2430",
@@ -31,12 +31,12 @@ DEFAULT: dict = {
             "bad": "#a12b12", "bad_soft": "#fbe9e3",
         },
         "dark": {
-            "bg": "#0f141b", "card": "#161d27", "ink": "#e8edf3",
-            "muted": "#9aa7b6", "line": "#263140",
-            "accent": "#6db3ff", "accent_ink": "#9cc9ff", "accent_soft": "#12253a",
-            "good": "#5ec98d", "good_soft": "#122a1d",
-            "warn": "#e5b45c", "warn_soft": "#2d2413",
-            "bad": "#f0917a", "bad_soft": "#33201a",
+            "bg": "#1f1f1e", "card": "#262625", "ink": "#ececea",
+            "muted": "#aaaaa4", "line": "#3b3b38",
+            "accent": "#a3abff", "accent_ink": "#121212", "accent_soft": "#262a45",
+            "good": "#86d79e", "good_soft": "#1b3424",
+            "warn": "#f5c260", "warn_soft": "#3a3018",
+            "bad": "#ff8f85", "bad_soft": "#3b201e",
         },
     },
     "fonts": {

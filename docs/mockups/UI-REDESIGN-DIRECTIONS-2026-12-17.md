@@ -83,10 +83,14 @@ for marketing/share surfaces. All four keep the §2 principles and map onto `udl
 
 ## 5. Status & next step
 
-Mockups only — no product code changed. Verified: 64 direction×screen×theme×device combinations
-render without error; screenshots reviewed for contrast, wrap, and scroll behavior.
-**Next:** pick a direction (or a blend) in the playground, copy its prompt, and it becomes the
-written design spec → implementation plan on this branch.
+**Implemented on branch `feature/ui-redesign-accessibility`.** The chat-first direction (§6) shipped as `/app`:
+Focus is the default view, with Classic and Report one tap away, a pinned indicator row, the report panel (a
+bottom sheet on phones), reading sizes 16 / 18 / 20 px and the dark palette from `udl.json`. The site nav and
+landing page point to it, `/check` and `/chat` redirect (307) there, and the old pages stay at `/check/classic`
+and `/chat/classic`. The pytest, Playwright and node suites cover it, including no horizontal overflow at 1280,
+1024, 768 and 390 px and a name and a 44 px target on every control.
+
+Lighthouse scores: pending
 
 ## 6. Wave 3 — chat-first (ChatGPT / Claude-style)
 

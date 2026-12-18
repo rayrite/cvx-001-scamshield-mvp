@@ -68,6 +68,10 @@ const phaseOf = (phase, n) => (PHASES.includes(phase) ? phase : n.final ? "final
 
 const sofar = (phase) => (phase === "final" ? "" : '<span class="sofar">SO FAR</span>');
 const notReported = '<span class="nr">Not reported</span>';
+// In the compact row (phones, and Classic beside its sidebar) a missing level shrinks to a muted
+// dash so the row fits 390 px, and the words stay for screen readers (R28). Everywhere else the
+// full "Not reported" is printed.
+const NOT_REPORTED_SHORT = '<span aria-hidden="true">—</span><span class="sr">Not reported</span>';
 
 // ------------------------------------------------------------------ cards
 
@@ -149,7 +153,7 @@ function verdictPill(n, phase, compact) {
   if (compact) {
     // Icon-only on phones: the glyph itself carries the accessible name.
     if (n.band) return verdictGlyph(n.band, "gl");
-    return phase === "final" ? '<span class="k">Not reported</span>' : verdictGlyph(null, "gl");
+    return phase === "final" ? `<span class="k">${NOT_REPORTED_SHORT}</span>` : verdictGlyph(null, "gl");
   }
   if (n.band) return `${verdictGlyph(n.band, "gl", { decorative: true })}${BANDS[n.band].label}`;
   return phase === "final"
@@ -159,8 +163,9 @@ function verdictPill(n, phase, compact) {
 
 /**
  * The three compact pills: verdict, "How sure", "Dig more?". `compact` is the phone
- * layout (icon-only verdict, "Sure", no trailing word). Before the final answer each
- * pill carries SO FAR, except in compact mode, where the group label says it instead.
+ * layout (icon-only verdict, "Sure", no trailing word, a missing level as a dash with the
+ * words hidden). Before the final answer each pill carries SO FAR, except in compact mode,
+ * where the group label says it instead.
  */
 export function compactRow(ind, { phase, compact = false } = {}) {
   const n = norm(ind);
@@ -179,12 +184,13 @@ export function compactRow(ind, { phase, compact = false } = {}) {
   const short = ripeLevel && !compact ? `<span class="k">· ${RIPE_COPY[ripeLevel].short}</span>` : "";
 
   const band = n.band ? ` data-band="${n.band}"` : "";
+  const none = `<b class="nr">${compact ? NOT_REPORTED_SHORT : NOT_REPORTED}</b>`;
   return `<div class="irow" role="group" aria-label="Indicators${p === "final" ? "" : " so far"}">` +
     `<span class="ipill" data-kind="verdict"${band}>${verdictPill(n, p, compact)}${tag}</span>` +
     `<span class="ipill" data-kind="confidence"><span class="k">${compact ? "Sure" : "How sure:"}</span>` +
-    `${confLevel ? `<b>${WORD[confLevel]}</b>` : `<b class="nr">${NOT_REPORTED}</b>`}${mm}${tag}</span>` +
+    `${confLevel ? `<b>${WORD[confLevel]}</b>` : none}${mm}${tag}</span>` +
     `<span class="ipill" data-kind="ripeness"><span class="k">Dig more?</span>` +
-    `${ripeLevel ? `<b>${WORD[ripeLevel]}</b>` : `<b class="nr">${NOT_REPORTED}</b>`}${mr}${short}${tag}</span>` +
+    `${ripeLevel ? `<b>${WORD[ripeLevel]}</b>` : none}${mr}${short}${tag}</span>` +
     "</div>";
 }
 

@@ -22,7 +22,7 @@
 
 import * as api from "./api.js";
 import { FOLLOW_UPS, cleanMarkdown, messageActions } from "./actions.js";
-import { asst, fullReport, reconcile, scrollToTop, userMsg } from "./check-flow.js";
+import { asst, fullReport, onPinWidthChange, pinCompact, reconcile, scrollToTop, userMsg } from "./check-flow.js";
 import { esc, icon, verdictGlyph, BANDS } from "./glyphs.js";
 import { compactRow, indicatorCards, REC_COPY, SEPARATE_NOTE } from "./indicators-view.js";
 import { PANEL_POINTER, panelShown, sheetButton } from "./report-panel.js";
@@ -38,8 +38,6 @@ const WAITING = "Looking into it. This can take a minute or two.";
 const WAIT_TITLE = "Please wait for the answer";
 const OFFLINE = "We couldn't reach the server. Check your connection and try again.";
 const SCREENSHOTS_ONLY = "(screenshots only)";            // what the server stores for an image-only turn
-
-const PHONE = globalThis.matchMedia?.("(max-width: 767.98px)");
 
 let session = null;
 
@@ -244,7 +242,7 @@ function renderPin(s) {
     return;
   }
   const phase = !isSkill(s.mode) || isSettled(latest) ? "final" : "gate";
-  shell.setPinned(compactRow(latest.indicators, { phase, compact: Boolean(PHONE?.matches) }));
+  shell.setPinned(compactRow(latest.indicators, { phase, compact: pinCompact() }));
 }
 
 /**
@@ -381,7 +379,7 @@ export function leaveChat() {
 
 // The pinned row follows the viewport width and the view (it is hidden in Report), and a
 // view change moves the cards between the thread and the panel.
-PHONE?.addEventListener?.("change", () => renderPin(session));
+onPinWidthChange(() => renderPin(session));
 new MutationObserver(() => {
   if (session?.alive && session.panel !== panelShown()) render(session);
   else renderPin(session);

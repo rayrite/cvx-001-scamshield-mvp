@@ -57,6 +57,18 @@ const COULD = {
 };
 
 const PHONE = globalThis.matchMedia?.("(max-width: 767.98px)");
+// Below 1100 px the sidebar column of Classic leaves under 840 px for the pinned row.
+const NARROW_WITH_SIDEBAR = globalThis.matchMedia?.("(max-width: 1099.98px)");
+
+/** Whether the pinned row takes its compact form: on a phone, or beside the sidebar on a narrow screen. */
+export function pinCompact() {
+  const beside = document.documentElement.dataset.layout !== "focus" && Boolean(NARROW_WITH_SIDEBAR?.matches);
+  return Boolean(PHONE?.matches) || beside;
+}
+/** Calls `fn` when the width crosses a point where `pinCompact` can change. */
+export function onPinWidthChange(fn) {
+  for (const q of [PHONE, NARROW_WITH_SIDEBAR]) q?.addEventListener?.("change", fn);
+}
 
 let session = null;
 
@@ -520,7 +532,7 @@ function renderPin(s) {
   const jump = eff.status === "done" && !phone
     ? `<button type="button" class="ghost" data-jump="answer-${esc(s.job.id ?? s.jobId)}">Jump to answer ${icon("chev")}</button>`
     : "";
-  s.ctx.shell.setPinned(compactRow(s.job.indicators ?? null, { phase, compact: phone }) + jump);
+  s.ctx.shell.setPinned(compactRow(s.job.indicators ?? null, { phase, compact: pinCompact() }) + jump);
 }
 
 function setComposer(s, eff) {
@@ -718,7 +730,7 @@ document.addEventListener("click", (e) => {
   scrollToTop(target);
   target.focus({ preventScroll: true });
 });
-PHONE?.addEventListener?.("change", () => renderPin(session));
+onPinWidthChange(() => renderPin(session));
 // a view change moves the cards between the thread and the panel
 new MutationObserver(() => {
   if (session?.alive && session.panel !== panelShown()) render(session);

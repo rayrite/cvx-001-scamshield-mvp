@@ -315,6 +315,28 @@ test("compactRow shows 'Not reported' with no mini meter for null levels", () =>
   assert.ok(!html.includes("· settled") && !html.includes("· loose") && !html.includes("· more"));
 });
 
+test("compactRow compact mode: a null level is a short dash with a hidden 'Not reported' (R28)", () => {
+  const dash = '<b class="nr"><span aria-hidden="true">—</span><span class="sr">Not reported</span></b>';
+  const html = compactRow(ind({ band: "orange", conf: null, ripe: null, final: true }), { phase: "final", compact: true });
+  assert.equal(count(html, dash), 2, "confidence and ripeness both shrink to the dash");
+  assert.ok(!html.includes('<b class="nr">Not reported</b>'));
+  assert.equal(count(html, "Not reported"), 2, "the words stay for assistive tech");
+  assert.ok(!html.includes('class="mm"') && !html.includes('class="mr"'));
+
+  const one = compactRow(ind({ conf: "high", ripe: null }), { phase: "final", compact: true });
+  assert.ok(one.includes('<span class="k">Sure</span><b>High</b>'));
+  assert.ok(one.includes(`<span class="k">Dig more?</span>${dash}`));
+
+  const bare = compactRow(ind({ band: null, final: true }), { phase: "final", compact: true });
+  assert.ok(bare.includes('<span class="k"><span aria-hidden="true">—</span><span class="sr">Not reported</span></span>'));
+});
+
+test("compactRow outside compact mode keeps the full 'Not reported' words (R28)", () => {
+  const html = compactRow(ind({ conf: null, ripe: null, final: true }), { phase: "final" });
+  assert.equal(count(html, '<b class="nr">Not reported</b>'), 2);
+  assert.ok(!html.includes("—") && !html.includes('class="sr"'));
+});
+
 test("compactRow with no band in the final answer says 'Not reported'", () => {
   const html = compactRow(ind({ band: null, final: true }), { phase: "final" });
   assert.ok(html.includes("Not reported"));
