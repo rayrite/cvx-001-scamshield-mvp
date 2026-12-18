@@ -72,7 +72,7 @@ function glyphFor(item) {
 function rowHtml(item, activeId) {
   const on = item.id === activeId ? ' aria-current="page"' : "";
   const badge = wantsRecheck(item)
-    ? '<span class="rechk" title="Ripeness is high: new information is likely">Re-check</span>'
+    ? '<span class="rechk" title="Worth digging more: new information is likely">Re-check</span>'
     : "";
   return `<button type="button" class="sb-item" data-kind="${esc(item.kind)}" data-id="${esc(item.id)}"${on}>` +
     `<span class="st">${glyphFor(item)}</span>` +

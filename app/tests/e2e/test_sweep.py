@@ -11,6 +11,7 @@ from e2e.test_shell import NAMES_AND_TARGETS
 
 VIEWS = ("focus", "classic", "report")
 HEIGHT = {1280: 800, 1024: 768, 768: 1024, 390: 844}      # the four widths of spec 11, with a usual height each
+REPORT_MIN = 1100       # the narrowest Report layout (sidebar + thread + panel): swept as well
 SUBJECT = "is dealznike-outlet.shop legit?"
 LONG_URL = "https://example.com/" + "x" * 1980                # 2,000 characters, no break opportunity
 STAGE = 15_000          # ms: demo stage transitions (polling every 2 s) fit well inside
@@ -31,10 +32,21 @@ OVERFLOW = """() => {
     range.selectNodeContents(el);
     return range.getClientRects().length > 1;           // a scale word split over two lines
   }).map(el => el.textContent);
+  // body and .app clip sideways overflow, so the page itself never scrolls: look at the boxes
+  const shown = el => { const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
+  const name = el => `${el.tagName.toLowerCase()}.${el.className}`.slice(0, 80);
+  const past = [...document.querySelectorAll('.app *')].filter(el => shown(el) &&
+    el.getBoundingClientRect().right > window.innerWidth + 1).slice(0, 5)
+    .map(el => name(el) + ` right=${Math.round(el.getBoundingClientRect().right)}`);
+  const scrolls = [document.body, document.querySelector('.app'), ...document.querySelectorAll('.app *')]
+    .filter(el => el && shown(el) && (el.matches('body, .app') || /auto|scroll/.test(getComputedStyle(el).overflowX)) &&
+      el.scrollWidth > el.clientWidth + 1).slice(0, 5)
+    .map(el => name(el) + ` ${el.scrollWidth}>${el.clientWidth}`);
   const row = document.querySelector('#pin .irow');
   const pinned = row && row.getClientRects().length ? [row.scrollWidth, row.clientWidth,
     new Set([...row.querySelectorAll('.ipill')].map(p => Math.round(p.getBoundingClientRect().top))).size] : null;
-  return {page: [doc.scrollWidth, window.innerWidth], edge: Math.round(edge), out, broken, pinned};
+  return {page: [doc.scrollWidth, window.innerWidth], edge: Math.round(edge), out, broken, pinned, past, scrolls};
 }"""
 
 
@@ -68,6 +80,10 @@ def overflow(page, where, one_line=False):
         problems.append(f"{where}: the page scrolls sideways ({res['page'][0]} > {res['page'][1]})")
     if res["out"]:
         problems.append(f"{where}: past the stage edge ({res['edge']}): {res['out']}")
+    if res["past"]:
+        problems.append(f"{where}: past the window's right edge: {res['past']}")
+    if res["scrolls"]:
+        problems.append(f"{where}: scrolls sideways: {res['scrolls']}")
     if res["broken"]:
         problems.append(f"{where}: scale words split over two lines: {res['broken']}")
     if res["pinned"] and res["pinned"][0] > res["pinned"][1]:
@@ -105,39 +121,54 @@ def fresh_page(browser, **context_options):
 
 @pytest.mark.parametrize("width", sorted(HEIGHT, reverse=True))
 def test_no_overflow(page, server_url, width):
-    page.set_viewport_size({"width": width, "height": HEIGHT[width]})
-    problems = []
+    sweep(page, server_url, width, HEIGHT[width])
 
-    for view in VIEWS:                                                  # empty
-        goto_app(page, server_url, view=view)
+
+def test_no_overflow_report_at_its_narrowest(page, server_url):
+    """Report from 1100 px: sidebar and panel leave the thread ~430 px (the gate cards stack)."""
+    sweep(page, server_url, REPORT_MIN, 800, views=("report",))
+
+
+def test_no_overflow_phone_at_reading_size_20(page, server_url):
+    sweep(page, server_url, 390, HEIGHT[390], size=20)
+
+
+def sweep(page, server_url, width, height, views=VIEWS, size=None):
+    """Every view, empty, at a gate, in an answer and in a chat reply: nothing may stick out."""
+    page.set_viewport_size({"width": width, "height": height})
+    problems = []
+    where = f"{width}px" + (f" size {size}" if size else "")
+
+    for view in views:                                                  # empty
+        goto_app(page, server_url, view=view, size=size)
         ready(page)
-        problems += overflow(page, f"{width}px {view} empty")
+        problems += overflow(page, f"{where} {view} empty")
 
     send(page, SUBJECT, "check")                                        # a staged check, at its gate
     open_gate(page)
-    for view in VIEWS:
+    for view in views:
         show(page, view)
         open_gate(page)
-        problems += overflow(page, f"{width}px {view} gate", one_line=width == 390)
+        problems += overflow(page, f"{where} {view} gate", one_line=width == 390)
 
     wrap_up(page)                                                       # ... and in its answer
-    for view in VIEWS:
+    for view in views:
         show(page, view)
         expect(page.locator(".v-card")).to_be_visible()
-        problems += overflow(page, f"{width}px {view} answer", one_line=width == 390)
+        problems += overflow(page, f"{where} {view} answer", one_line=width == 390)
 
     page.goto(f"{server_url}/app", wait_until="domcontentloaded")      # a skill chat: ripeness not reported
     ready(page)
     send(page, "Acme Corp", "skill:corpcheck")
     expect(page.locator(".v-card")).to_be_visible()
-    for view in VIEWS:
+    for view in views:
         show(page, view)
         expect(page.locator(".v-card")).to_be_visible()
         if page.evaluate("document.documentElement.dataset.layout") == "report":     # the panel replaces the pinned row
             expect(page.locator("#report-body .ind[data-kind=ripeness]")).to_contain_text("Not reported")
         else:
             expect(page.locator("#pin .ipill[data-kind=ripeness]")).to_contain_text("Not reported")
-        problems += overflow(page, f"{width}px {view} chat reply", one_line=width == 390)
+        problems += overflow(page, f"{where} {view} chat reply", one_line=width == 390)
 
     assert not problems, "\n".join(problems)
 

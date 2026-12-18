@@ -19,6 +19,13 @@ def test_gauge_basis_from_overall_line():
     c = "**OVERALL: 🔴 15/100** — exhausted; consolidation recommended."
     assert ind.ripeness_from_gauge("🔴 15/100", c)["basis"] == "exhausted; consolidation recommended."
 
+def test_gauge_basis_never_reaches_past_the_line():
+    """An OVERALL line with nothing after it must not borrow the next line as its basis."""
+    c = "**OVERALL: 🟡 58/100**\n- next bullet that is not a basis"
+    assert ind.ripeness_from_gauge("🟡 58/100", c)["basis"] is None
+    c = "**OVERALL: 🟡 58/100**\n— a dash on the next line"
+    assert ind.ripeness_from_gauge("🟡 58/100", c)["basis"] is None
+
 def test_gauge_garbage():
     assert ind.ripeness_from_gauge("🟡 n/a")["level"] == "medium"
     assert ind.ripeness_from_gauge("???") == {"level": None, "basis": None, "score": None}

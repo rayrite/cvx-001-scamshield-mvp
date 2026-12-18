@@ -36,7 +36,7 @@ _CONFIDENCE_RE = re.compile(
 _CONFIDENCE_INLINE_RE = re.compile(r"\b(High|Medium|Low) confidence", _FLAGS)
 _RIPENESS_RE = re.compile(
     r"\*\*Ripeness:\*\*[ \t]*(HIGH|MEDIUM|LOW)\b[ \t]*(?:[—–-][ \t]*(.+))?", _FLAGS)
-_OVERALL_RE = re.compile(r"OVERALL:\s*\S+\s*\d+/100\**\s*[—–-]\s*(.+)", _FLAGS)
+_OVERALL_RE = re.compile(r"OVERALL:[ \t]*\S+[ \t]*\d+/100\**[ \t]*[—–-][ \t]*(.+)", _FLAGS)
 _SCORE_RE = re.compile(r"(\d{1,3})\s*/\s*100")
 # A line whose leading bold label carries a band emoji, e.g. "**🔴 Recall status:** ...".
 _LABELLED_BAND_RE = re.compile(r"[>\s-]*\*\*[^*\n]*[" + "".join(_BAND_BY_EMOJI) + "]")

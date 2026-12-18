@@ -146,6 +146,16 @@ def write_report_file(job: dict) -> None:
     (REPORTS_DIR / f"{job['id']}.md").write_text("\n".join(lines), encoding="utf-8")
 
 
+def is_final_entry(entry: dict) -> bool:
+    """Whether a verdict_history entry is the final report's: the server-set
+    `indicators.final`, not the model-written label (fallback for entries without
+    indicators, from before indicators existed)."""
+    ind = entry.get("indicators")
+    if isinstance(ind, dict) and "final" in ind:
+        return bool(ind["final"])
+    return entry.get("label") == "final"
+
+
 def public_view(job: dict) -> dict:
     """What the API returns — the full job minus raw image payloads."""
     out = {k: v for k, v in job.items() if k != "input"}
@@ -155,7 +165,7 @@ def public_view(job: dict) -> dict:
     out["indicators"] = history[-1].get("indicators") if history else None
     # The last non-final entry: what the open gate (or the report's provisional
     # verdict) was based on, still readable once the job is done.
-    gate_entries = [v for v in history if v.get("label") != "final"]
+    gate_entries = [v for v in history if not is_final_entry(v)]
     out["gate_indicators"] = gate_entries[-1].get("indicators") if gate_entries else None
     out["sections"] = report_sections.split(_final_report(job)) if job.get("status") == "done" else None
     # At a gate: the closing stage's findings, split the same way, so the UI can show

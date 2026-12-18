@@ -79,11 +79,13 @@ export function todoList(sections, { prefix } = {}) {
   return todo.length ? `<div class="todo"><h4>What to do now</h4>${list("ol", todo, { prefix })}</div>` : "";
 }
 
+const NEW_TAB = '<span class="sr"> (opens in a new tab)</span>';
 const isHttp = (url) => typeof url === "string" && /^https?:\/\/\S+$/i.test(url);
 
 /**
  * Source pills. A pill is a link only for an http(s) URL; otherwise a plain pill. Each
- * carries `id="<prefix>-n"` so citation chips can jump to it.
+ * carries `id="<prefix>-n"` so citation chips can jump to it. A screen reader hears
+ * "1. Title", and "(opens in a new tab)" on a link.
  */
 export function sourcePills(sections, { prefix = "src" } = {}) {
   const sources = Array.isArray(sections?.sources) ? sections.sources.filter((s) => s && typeof s === "object") : [];
@@ -93,9 +95,12 @@ export function sourcePills(sections, { prefix = "src" } = {}) {
     const url = isHttp(s.url) ? s.url : null;
     const title = esc(typeof s.title === "string" && s.title.trim() ? s.title : url ?? `Source ${n}`);
     const id = `${esc(prefix)}-${n}`;
+    // the visible number is a badge; the name reads "1. Title" (an inline separator after a
+    // hidden-styled span would be spoken as "1 . Title")
+    const num = `<b aria-hidden="true">${n}</b><span class="sr">${n}. </span>`;
     return url
-      ? `<a class="src" id="${id}" href="${esc(url)}" target="_blank" rel="noopener noreferrer"><b>${n}</b>${title}</a>`
-      : `<span class="src" id="${id}"><b>${n}</b>${title}</span>`;
+      ? `<a class="src" id="${id}" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${num}${title}${NEW_TAB}</a>`
+      : `<span class="src" id="${id}">${num}${title}</span>`;
   });
   return `<div class="srcs" role="group" aria-label="Sources">${pills.join("")}</div>`;
 }

@@ -93,9 +93,10 @@ test("sourcePills: numbered pills, links open safely, ids match the citation chi
   });
   assert.match(html, /^<div class="srcs" role="group" aria-label="Sources">/);
   assert.ok(html.includes(
-    '<a class="src" id="src-1" href="https://who.is/whois/example.shop" target="_blank" rel="noopener noreferrer"><b>1</b>Domain record (WHOIS)</a>',
+    '<a class="src" id="src-1" href="https://who.is/whois/example.shop" target="_blank" rel="noopener noreferrer">' +
+    '<b aria-hidden="true">1</b><span class="sr">1. </span>Domain record (WHOIS)<span class="sr"> (opens in a new tab)</span></a>',
   ));
-  assert.ok(html.includes('<span class="src" id="src-2"><b>2</b>FTC consumer alert</span>'));
+  assert.ok(html.includes('<span class="src" id="src-2"><b aria-hidden="true">2</b><span class="sr">2. </span>FTC consumer alert</span>'));
   assert.ok(citeChips("[2]").includes('href="#src-2"'));
 });
 
@@ -246,6 +247,6 @@ test("every section item (against, for, todo) goes through the inline renderer",
 
 test("source pills keep their own rendering: no inline markdown in titles", () => {
   const html = sourcePills({ sources: [{ n: 1, title: "**Raw** `title` [x](https://a.b)", url: null }] });
-  assert.ok(html.includes("<b>1</b>**Raw** `title` [x](https://a.b)</span>"));
+  assert.ok(html.includes('<b aria-hidden="true">1</b><span class="sr">1. </span>**Raw** `title` [x](https://a.b)</span>'));
   assert.ok(!html.includes("<strong>") && !html.includes("<code>"));
 });

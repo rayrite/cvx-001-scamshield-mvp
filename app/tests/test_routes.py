@@ -108,3 +108,10 @@ def test_udl_mode_dark_and_light_palette_unchanged(client):
         "bad": "#ff8f85", "bad_soft": "#3b201e",
     }
     assert cfg["colors"]["light"]["bg"] == "#f4f6f9" and cfg["colors"]["light"]["accent"] == "#0b5cad"
+
+
+def test_app_page_has_a_meta_description(client):
+    import re
+    html = client.get("/app").text
+    m = re.search(r'<meta name="description" content="([^"]+)">', html)
+    assert m and "scam" in m.group(1).lower()
