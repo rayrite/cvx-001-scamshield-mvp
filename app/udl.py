@@ -33,7 +33,7 @@ DEFAULT: dict = {
         "dark": {
             "bg": "#1f1f1e", "card": "#262625", "ink": "#ececea",
             "muted": "#aaaaa4", "line": "#3b3b38",
-            "accent": "#a3abff", "accent_ink": "#121212", "accent_soft": "#262a45",
+            "accent": "#a3abff", "accent_ink": "#a3abff", "accent_soft": "#262a45",
             "good": "#86d79e", "good_soft": "#1b3424",
             "warn": "#f5c260", "warn_soft": "#3a3018",
             "bad": "#ff8f85", "bad_soft": "#3b201e",

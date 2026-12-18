@@ -250,14 +250,16 @@ message. Turn cap reached (409): "This conversation is full — start a new chec
   above the home indicator (`env(safe-area-inset-bottom)`); stacked indicator cards; and in the answer, a "View full
   report" button that opens the report panel as a bottom sheet (`<dialog>`, focus-trapped, Esc closes).
 - Messages: **messenger-style bubbles**. User bubbles are right-aligned and filled with the accent color (text in
-  `--accent-ink`); assistant replies are left-aligned bordered `--card` bubbles. On desktop they carry a 32 px shield
+  the on-accent ink `--on-accent`, `#121212` in dark); assistant replies are left-aligned bordered `--card` bubbles. On desktop they carry a 32 px shield
   avatar; on phones there is no avatar.
 - **Tokens.** The `udl.json` dark palette becomes the app look, and `"mode"` becomes `"dark"`. The light palette
   stays, and users can still pick light or auto in Settings (`localStorage["ss.theme"]`):
-  `bg #1f1f1e · card #262625 · ink #ececea · muted #aaaaa4 · line #3b3b38 · accent #a3abff · accent_ink #121212 ·
+  `bg #1f1f1e · card #262625 · ink #ececea · muted #aaaaa4 · line #3b3b38 · accent #a3abff · accent_ink #a3abff (the site-wide link colour) ·
   accent_soft #262a45 · good #86d79e · good_soft #1b3424 · warn #f5c260 · warn_soft #3a3018 · bad #ff8f85 ·
-  bad_soft #3b201e`, with the sidebar/drawer at `#181817` (`--side`). Every status color is paired with a shape and
-  a word.
+  bad_soft #3b201e`, with the sidebar/drawer at `#181817` (`--side`). Text drawn on the accent (send
+  button, primary reply, user bubbles, Recommended tag) uses a separate on-accent ink, `--on-accent`: `#121212` in
+  dark (8.8:1 on the accent) and `#fff` in light (6.7:1 on `#0b5cad`); `accent_ink` is never ink on the accent
+  (ruling R33). Every status color is paired with a shape and a word.
 - **Base font 18 px** in every view (Settings offers 16 / 18 / 20), comfortable spacing.
 - **Composer:** 24 px pill radius; auto-growing textarea (1–8 rows); chips "Add screenshot" (up to 4 images,
   downscaled by the existing `readImages`), the skill picker and the Worry picker (staged check only); a mic button

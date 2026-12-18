@@ -18,7 +18,9 @@
   --hover: color-mix(in srgb, var(--ink) 7%, transparent);
   --sel: color-mix(in srgb, var(--ink) 11%, transparent);
   --bubble: var(--accent);
-  /* light: the UDL light palette's accent_ink is a link colour, not ink on the accent */
+  /* text drawn ON the accent. accent_ink is the site-wide link colour, never ink on the
+     accent. Light: #fff on accent #0b5cad is 6.7:1; dark: #121212 on #a3abff is 8.8:1
+     (both pinned by tests/test_udl.py). */
   --on-accent: #fff;
   --accent-text: var(--accent-ink);
   --side: color-mix(in srgb, var(--bg) 96%, var(--ink));
@@ -27,14 +29,14 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-mode="light"]) {
-    --on-accent: var(--accent-ink);
+    --on-accent: #121212;
     --accent-text: var(--accent);
     --side: color-mix(in srgb, var(--bg) 78%, #000);   /* #181817 on the default palette */
     --shade: none;
   }
 }
 :root[data-mode="dark"] {
-  --on-accent: var(--accent-ink);
+  --on-accent: #121212;
   --accent-text: var(--accent);
   --side: color-mix(in srgb, var(--bg) 78%, #000);
   --shade: none;

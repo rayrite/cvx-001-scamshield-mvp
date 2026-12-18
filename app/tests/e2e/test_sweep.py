@@ -265,6 +265,49 @@ def test_nav_points_to_app(page, server_url):
     expect(nav.get_by_role("link", name="Learn", exact=True)).to_be_visible()
 
 
+# WCAG contrast of each matched element's text colour against the background it is painted on
+# (every ancestor's background composited, so a translucent header counts its page behind it).
+LINK_CONTRAST = """sel => {
+  const parse = c => {
+    let m = c.match(/^rgba?\\(([^)]+)\\)/);
+    if (m) { const p = m[1].split(/[ ,\\/]+/).filter(Boolean).map(Number);
+             return [p[0] / 255, p[1] / 255, p[2] / 255, p.length > 3 ? p[3] : 1]; }
+    m = c.match(/^color\\(srgb ([^)]+)\\)/);
+    if (m) { const p = m[1].split(/[ \\/]+/).filter(Boolean).map(Number);
+             return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1]; }
+    throw new Error('unparsed colour ' + c);
+  };
+  const over = (top, under) => top.slice(0, 3).map((v, i) => v * top[3] + under[i] * (1 - top[3])).concat(1);
+  const lum = c => c.slice(0, 3).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+    .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+  return [...document.querySelectorAll(sel)].filter(el => el.getClientRects().length).map(el => {
+    const chain = [];
+    for (let n = el; n; n = n.parentElement) chain.unshift(parse(getComputedStyle(n).backgroundColor));
+    const bg = chain.reduce((under, top) => over(top, under), [1, 1, 1, 1]);
+    const fg = over(parse(getComputedStyle(el).color), bg);
+    const [a, b] = [lum(fg), lum(bg)].sort((x, y) => y - x);
+    return [el.textContent.trim().slice(0, 30), Math.round((a + 0.05) / (b + 0.05) * 100) / 100];
+  });
+}"""
+
+
+@pytest.mark.parametrize("path", ("/home", "/learn"))
+def test_links_read_in_dark_mode(browser, server_url, path):
+    """R33: accent_ink is the site-wide link colour; dark mode once set it to #121212 (1.1:1)."""
+    with fresh_page(browser, color_scheme="dark") as page:
+        page.set_viewport_size({"width": 1280, "height": 800})
+        page.goto(f"{server_url}{path}", wait_until="domcontentloaded")
+        expect(page.locator("#sitenav nav a").first).to_be_visible()
+        assert page.evaluate("document.documentElement.dataset.mode") == "dark"
+        nav = page.evaluate(LINK_CONTRAST, "#sitenav nav a")
+        assert nav, "no nav links found"
+        if path == "/learn":
+            assert page.evaluate(LINK_CONTRAST, "#sitenav nav a.active"), "no active nav link on /learn"
+        body = page.evaluate(LINK_CONTRAST, "main a, details summary")
+        low = [(t, r) for t, r in nav + body if r < 4.5]
+        assert not low, f"{path}: links under 4.5:1 in dark mode: {low}"
+
+
 def test_landing_and_quick_links_point_to_app(page, server_url):
     page.goto(f"{server_url}/home", wait_until="domcontentloaded")
     for name in ("Start a check", "Chat with a research skill", "Open Check →", "Open Chat →"):
