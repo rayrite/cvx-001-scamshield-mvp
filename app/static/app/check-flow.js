@@ -24,6 +24,7 @@ import { PANEL_POINTER, panelShown, sheetButton } from "./report-panel.js";
 import { citeChips, evidenceCards, NONE_AGAINST, NONE_FOR, sourcePills, todoList } from "./sections-view.js";
 
 const POLL_MS = 2000;
+const BACKOFF_MAX_MS = 15000;      // a failed poll retries after 2 s, 4 s, 8 s, then every 15 s
 const TICK_MS = 1000;
 const ACTIVE = new Set(["queued", "running"]);
 
@@ -49,7 +50,9 @@ const REPLY = { dig: "Yes, dig deeper", wrap: "No, wrap up now", custom: "Look a
 const NO_STOP = "Stopping is available at the next checkpoint";
 const ASK_PLACEHOLDER = "What should we look at?";
 const THREAD_PLACEHOLDER = "Ask a follow-up…";
-const IMAGE_ONLY_TEXT = "Please check the attached screenshot.";
+const IMAGE_ONLY_TEXT = "Please check the attached screenshot.";   // what the server is sent
+const RECONNECTING = "Reconnecting…";
+const GONE = "We can't find this check any more.";
 const COULD = {
   low: "Digging deeper is unlikely to change anything.",
   medium: "Digging deeper might firm this up.",
@@ -74,7 +77,10 @@ let session = null;
 
 // ------------------------------------------------------------------ job helpers
 
-const gatesOf = (job) => (job?.verdict_history ?? []).filter((v) => v?.label !== "final");
+/** The gates a job reached: its verdict_history entries that are not the final report's
+ * (the server-set `indicators.final`; the model-written label only for entries without indicators). */
+const isFinalEntry = (v) => (v?.indicators && typeof v.indicators.final === "boolean" ? v.indicators.final : v?.label === "final");
+const gatesOf = (job) => (job?.verdict_history ?? []).filter((v) => v && !isFinalEntry(v));
 const logOf = (job) => (Array.isArray(job?.stage_log) ? job.stage_log : []);
 const isResearch = (e) => !["consolidate", "cap"].includes(e?.stage);
 
@@ -110,6 +116,8 @@ function inputOf(s) {
   const fromJob = s.job?.input ?? {};
   return {
     text: fromJob.text ?? s.input?.text ?? "",
+    // what the user typed: an image-only check was sent IMAGE_ONLY_TEXT but shows no text
+    shown: (fromJob.text ?? s.input?.text ?? "") === IMAGE_ONLY_TEXT ? "" : fromJob.text ?? s.input?.text ?? "",
     images: s.input?.images ?? [],
     imageCount: fromJob.image_count ?? s.input?.images?.length ?? 0,
     worry: fromJob.worry ?? s.input?.worry ?? "legitimacy",
@@ -204,7 +212,7 @@ function trackerMsg(s, eff, round) {
   const ind = round > 0 ? s.job?.indicators ?? null : null;
   return asst(
     '<section class="tracker" aria-label="Check progress">' +
-    `<div class="tr-hd">${icon("clock")}<b>Checking ${esc(shortSubject(input.text))}</b>` +
+    `<div class="tr-hd">${icon("clock")}<b>Checking ${esc(shortSubject(input.shown))}</b>` +
     `<span class="mono" data-elapsed="${esc(from)}" aria-hidden="true"></span></div>` +
     `<div class="now" role="status" aria-live="polite" data-part="now"><span class="si">${icon("run", "", "dot-s")}</span>` +
     `<p><b>Right now:</b> ${RIGHT_NOW[eff.stage] ?? RIGHT_NOW.intake}<br>` +
@@ -343,15 +351,28 @@ function answerMsg(s, { panel = false } = {}) {
 /**
  * What no section claimed, as sanitized markdown under "Full report" (spec 4.4): open when
  * the report had no section items at all. Model markdown is rendered only when it can be
- * sanitized (md() needs DOMPurify); otherwise it is shown as escaped text.
+ * sanitized (md() needs marked and DOMPurify, which load async from the CDN); until then it
+ * is shown as escaped text, and the flows draw again once the page has loaded them.
+ * Links open in a new tab.
  */
 export function fullReport(sections) {
   const hasItems = ["against", "for", "todo", "sources"].some((k) => Array.isArray(sections?.[k]) && sections[k].length);
   const rest = typeof sections?.rest === "string" ? sections.rest.trim() : "";
   if (!rest) return "";
-  const md = typeof globalThis.md === "function" && globalThis.DOMPurify ? globalThis.md : null;
+  const canRender = typeof globalThis.md === "function" && globalThis.marked && globalThis.DOMPurify;
   return `<details class="full"${hasItems ? "" : " open"}><summary>Full report</summary>` +
-    `<div class="a-text">${md ? md(rest) : `<pre>${esc(rest)}</pre>`}</div></details>`;
+    `<div class="a-text">${canRender ? newTabLinks(globalThis.md(rest)) : `<pre>${esc(rest)}</pre>`}</div></details>`;
+}
+
+/** Sanitized markup with every link opening in a new tab, without access to this page. */
+function newTabLinks(html) {
+  const t = document.createElement("template");
+  t.innerHTML = html;
+  for (const a of t.content.querySelectorAll("a[href]")) {
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+  }
+  return t.innerHTML;
 }
 
 /** What the checks found so far, from every gate reached: the report panel's "Found so far". */
@@ -420,7 +441,7 @@ function answerText(job, { speech = false } = {}) {
 function verdictQuote(s) {
   const ind = s.job.indicators ?? null;
   const band = ind?.verdict?.band && BANDS[ind.verdict.band] ? ind.verdict.band : null;
-  const subject = shortSubject(inputOf(s).text).replace(/\s+/g, " ");
+  const subject = shortSubject(inputOf(s).shown).replace(/\s+/g, " ");
   return `> Earlier check of "${subject}": ${band ? BANDS[band].label : "Not reported"}. ` +
     `How sure: ${cap(ind?.confidence?.level)} · Dig more: ${cap(ind?.ripeness?.level)}.`;
 }
@@ -437,7 +458,7 @@ function mountActions(s) {
     text: answerText(s.job),
     spoken: answerText(s.job, { speech: true }),
     reportUrl: `/api/jobs/${encodeURIComponent(id)}/report`,
-    title: `ScamShield check: ${shortSubject(inputOf(s).text)}`,
+    title: `ScamShield check: ${shortSubject(inputOf(s).shown)}`,
     followUps: canChat ? FOLLOW_UPS.check : [],
     onFollowUp: (label) => s.ctx.startChat({ mode: "quick:scamshield", text: `${verdictQuote(s)}\n\n${label}` }),
   });
@@ -447,6 +468,18 @@ function errorMsg(message, { retry = true } = {}) {
   return asst(
     `<div class="a-text err"><p>Something went wrong on our side: ${esc(message || "unknown error")}</p>` +
     `${retry ? '<button type="button" class="reply" data-act="retry">Try again</button>' : ""}</div>`);
+}
+
+/** A deep link to a check the server no longer has (404): only a new check helps. */
+function goneMsg() {
+  return asst(`<div class="a-text err"><p>${GONE}</p><button type="button" class="reply" data-act="new">New check</button></div>`);
+}
+
+/** Whether "Try again" can resend what the user sent: typed here, or a text-only stored check. */
+function inputKnown(s) {
+  if (s.input) return Boolean(s.input.text || s.input.images?.length);
+  const fromJob = s.job?.input;
+  return Boolean(fromJob?.text) && !fromJob.image_count;
 }
 
 // ------------------------------------------------------------------ rendering
@@ -554,7 +587,7 @@ function render(s) {
   const gates = gatesOf(s.job);
   const closers = closersOf(s.job, gates.length);
   s.panel = panelShown();
-  const segs = [["u", userMsg(input.text, input)]];
+  const segs = [["u", userMsg(input.shown, input)]];
 
   gates.forEach((entry, i) => {
     const open = i === gates.length - 1 && eff.status === "awaiting_gate";
@@ -564,7 +597,8 @@ function render(s) {
   });
   if (ACTIVE.has(eff.status)) segs.push([`r${gates.length}`, trackerMsg(s, eff, gates.length)]);
   else if (eff.status === "done") segs.push(["answer", answerMsg(s, { panel: s.panel })]);
-  else if (eff.status === "error") segs.push(["error", errorMsg(s.job?.error ?? s.error)]);
+  else if (s.gone) segs.push(["error", goneMsg()]);
+  else if (eff.status === "error") segs.push(["error", errorMsg(s.job?.error ?? s.error, { retry: inputKnown(s) })]);
   else if (eff.status === "stopped") segs.push(["stopped", asst('<div class="a-text"><p>This check was stopped.</p></div>')]);
   if (s.localError && eff.status === "awaiting_gate" && gates.length === s.localError.count) {
     segs.push(["lerr", errorMsg(s.localError.message, { retry: false })]);
@@ -573,7 +607,7 @@ function render(s) {
   const added = reconcile(s, segs);
   tick(s);
   syncTicker(s, eff);
-  s.ctx.shell.setTitle(shortSubject(input.text));
+  s.ctx.shell.setTitle(shortSubject(input.shown));
   renderPin(s);
   s.ctx.shell.setReport(reportData(s, eff));
   setComposer(s, eff);
@@ -623,25 +657,48 @@ function apply(s, job) {
   schedule(s);
 }
 
+/** The quiet connection line under the thread (outside the live log): one update per change. */
+function setConnection(text) {
+  const el = document.getElementById("conn-status");
+  if (el && el.textContent !== text) el.textContent = text;
+}
+
+/**
+ * Fetch the job and show it. A failed fetch is not the end of the check (ruling R35): it
+ * retries after 2 s, 4 s, 8 s, then every 15 s, and says "Reconnecting…" meanwhile. Only a
+ * 404 (the server has no such check) is final.
+ */
 async function refresh(s) {
   if (!s.alive || !s.jobId) return;
+  clearTimeout(s.timer);
   try {
     const job = await api.getJob(s.jobId);
+    if (!s.alive) return;
     s.failures = 0;
+    setConnection("");
     apply(s, job);
   } catch (err) {
     if (!s.alive) return;
-    s.failures += 1;
-    if (err.status === 404 || !s.job || s.failures >= 3) {
-      s.error = err.message;
+    if (err.status === 404) {
+      setConnection("");
+      s.gone = true;
       s.job = { ...(s.job ?? {}), status: "error", error: err.message };
       s.pending = null;
       render(s);
-    } else {
-      s.timer = setTimeout(() => refresh(s), POLL_MS);
+      return;
     }
+    s.failures += 1;
+    setConnection(RECONNECTING);
+    s.timer = setTimeout(() => refresh(s), Math.min(POLL_MS * 2 ** (s.failures - 1), BACKOFF_MAX_MS));
   }
 }
+
+// back on the tab: catch up now rather than at the next (possibly backed-off) poll
+document.addEventListener("visibilitychange", () => {
+  const s = session;
+  if (document.visibilityState !== "visible" || !s?.alive || !s.jobId || s.deciding) return;
+  if (s.failures > 0 || ACTIVE.has(effective(s).status)) refresh(s);
+});
 
 // ------------------------------------------------------------------ decisions
 
@@ -688,9 +745,12 @@ function onReply(s, kind) {
   }
   const dig = s.job?.gate?.kind === "post_snap" ? "document" : "go";
   decide(s, kind === "dig" ? dig : "stop", REPLY[kind]);
+  // the reply buttons are now disabled: focus goes on to the composer (ruling R36)
+  s.ctx.composer.focusWith();
 }
 
 function retry(s) {
+  if (!inputKnown(s)) return;
   const input = inputOf(s);
   newCheck(s.ctx, { text: input.text, images: input.images, worry: input.worry });
 }
@@ -731,6 +791,8 @@ document.addEventListener("click", (e) => {
   target.focus({ preventScroll: true });
 });
 onPinWidthChange(() => renderPin(session));
+// marked + DOMPurify arrive async: the full report is drawn again as markdown once they have
+addEventListener("load", () => session?.alive && session.html.size && render(session));
 // a view change moves the cards between the thread and the panel
 new MutationObserver(() => {
   if (session?.alive && session.panel !== panelShown()) render(session);
@@ -748,7 +810,7 @@ function begin(ctx, { jobId = null, input = null } = {}) {
     ctx, jobId, input, job: null, alive: true, timer: null, ticker: null,
     startedAt: new Date().toISOString(), html: new Map(), decisions: new Map(),
     findings: new Map(), gateSecs: new Map(), panel: false, pending: null, deciding: false, awaitingCustom: false, failures: 0,
-    error: null, localError: null, composerState: null,
+    error: null, localError: null, composerState: null, gone: false,
     // a new check announced itself to the history list as queued; an opened one has no baseline
     histKey: input ? "queued|0" : undefined,
   };
@@ -764,6 +826,7 @@ function showUrl(id) {
 /** Stop following the open check (polling, timers, pending callbacks). */
 export function leaveCheck() {
   if (!session) return;
+  setConnection("");
   session.alive = false;
   clearTimeout(session.timer);
   clearInterval(session.ticker);
@@ -814,6 +877,20 @@ export function sendCustom(text) {
   const s = session;
   if (!customPending() || !text) return false;
   decide(s, "custom", text, text);
+  s.ctx.composer.focusWith();
+  return true;
+}
+
+/**
+ * Ruling R34: while a finished, stopped or failed check is open, text typed in the composer
+ * is a follow-up question, sent like the follow-up chips (a quick chat that quotes the
+ * verdict), never a new paid check. False when no such check is open or quick chats are off.
+ */
+export function followUp(text, images = []) {
+  const s = session;
+  if (!s?.alive || !s.jobId || s.gone || !TERMINAL.has(s.job?.status)) return false;
+  if (typeof s.ctx.startChat !== "function" || s.ctx.quick === false) return false;
+  s.ctx.startChat({ mode: "quick:scamshield", text: `${verdictQuote(s)}\n\n${text}`, images });
   return true;
 }
 
@@ -822,4 +899,5 @@ export function requestStop() {
   const s = session;
   if (!s || s.deciding || effective(s).status !== "awaiting_gate") return;
   decide(s, "stop", REPLY.wrap);
+  s.ctx.composer.focusWith();      // the Stop button it was pressed on is disabled now
 }

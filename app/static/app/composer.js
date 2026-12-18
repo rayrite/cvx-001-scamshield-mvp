@@ -7,7 +7,9 @@ import { esc, icon } from "./glyphs.js";
 
 const MAX_ROWS = 8;
 const MAX_IMAGES = 4;
-const MODE_ICON = { check: "store", "skill:recall-check": "recall", "skill:corpcheck": "bldg", "skill:product-dig": "box" };
+const MODE_ICON = { check: "store", "skill:recall-check": "recall", "skill:corpcheck": "bldg", "skill:product-dig": "box", followup: "msg" };
+/** The picker entry an open quick chat shows ("Follow-up"); any quick:* mode maps to it. */
+export const FOLLOW_UP = "followup";
 
 // app.js (classic script) defines readImages; without it, read the files unshrunk.
 async function readFiles(files, max) {
@@ -55,7 +57,8 @@ export function mountComposer(form, { onSend = () => {}, onStop = () => {} } = {
   }
 
   function setMode(mode) {
-    if ([...modeSel.options].some((o) => o.value === mode)) modeSel.value = mode;
+    const want = /^quick:/.test(mode ?? "") ? FOLLOW_UP : mode;
+    if ([...modeSel.options].some((o) => o.value === want)) modeSel.value = want;
     worryChip.hidden = modeSel.value !== "check";
     modeIco.innerHTML = icon(MODE_ICON[modeSel.value] ?? "store");
   }

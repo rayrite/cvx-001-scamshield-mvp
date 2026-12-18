@@ -5,10 +5,10 @@
 import { applyPrefs, readPrefs } from "./prefs.js";
 import { icon } from "./glyphs.js";
 import { mountShell } from "./shell.js";
-import { mountComposer } from "./composer.js";
+import { FOLLOW_UP, mountComposer } from "./composer.js";
 import { history as fetchHistory } from "./api.js";
 import { stopSpeaking } from "./actions.js";
-import { customPending, leaveCheck, newCheck, requestStop, runCheck, sendCustom } from "./check-flow.js";
+import { customPending, followUp, leaveCheck, newCheck, requestStop, runCheck, sendCustom } from "./check-flow.js";
 import { chatContinues, leaveChat, runChat, sendMessage } from "./chat-flow.js";
 import { filterHistory, renderHistory } from "./history.js";
 
@@ -37,6 +37,13 @@ async function getJSON(path) {
   return resp.json();
 }
 
+// what `?mode=` may preselect in the picker (/check?mode= and /chat?mode= redirect here with it)
+const PICKABLE = ["check", "skill:recall-check", "skill:corpcheck", "skill:product-dig"];
+function modeFromUrl(search) {
+  const want = new URLSearchParams(search).get("mode") ?? "";
+  return [want, `skill:${want}`].find((m) => PICKABLE.includes(m)) ?? null;
+}
+
 function parseRoute(search) {
   const m = /^(check|chat):(.+)$/.exec(new URLSearchParams(search).get("c") ?? "");
   return m ? { kind: m[1], id: m[2] } : null;
@@ -54,13 +61,17 @@ async function boot() {
   const form = $("#composer");
   const textarea = $("#composer-input");
   const col = $("#thread-col");
+  const modeSel = $("#composer-mode");
 
   const composer = mountComposer(form, {
     onSend({ text, images, mode, worry }) {
       // the open gate asked "What should we look at?": this text is the custom decision
       if (customPending()) return sendCustom(text);
+      // text typed under a finished check is a follow-up question, not a new paid check (R34)
+      if (mode === "check" && followUp(text, images)) return true;
       // a message typed while a chat is open belongs to that chat (false when it is busy)
       if (chatContinues(mode)) return sendMessage(text, images);
+      if (mode === FOLLOW_UP) return false;      // no chat to follow up (the picker is reset on leaving one)
       if (mode === "check") {
         startCheck({ text, images, worry });
         return true;
@@ -112,6 +123,8 @@ async function boot() {
     $("#hero-slot").append(form);
     html.dataset.empty = "";
     textarea.placeholder = PLACEHOLDER.empty;
+    // "Follow-up" belongs to the chat that was open: a new conversation starts from the first entry
+    if (modeSel.value === FOLLOW_UP) composer.setMode([...modeSel.options].find((o) => !o.hidden)?.value);
     shell.setTitle(null);
     shell.setPinned(null);
     shell.setReport(null);
@@ -194,6 +207,8 @@ async function boot() {
   });
 
   showEmpty();
+  const urlMode = modeFromUrl(location.search);
+  if (urlMode) composer.setMode(urlMode);
   // A deep link opens its conversation now, not after the fetches below, and nothing
   // re-opens the route later: a check sent in the meantime must not be wiped (R15).
   const opening = open(parseRoute(location.search));
@@ -206,7 +221,7 @@ async function boot() {
   $("#demo-badge").hidden = !health.demo_mode;
   // flags: drop what is switched off (an unknown flag counts as on)
   const eff = features.effective ?? {};
-  const unavailable = (mode) => (mode === "check" ? eff.check === false : eff.chat === false);
+  const unavailable = (mode) => (mode === "check" ? eff.check === false : mode === FOLLOW_UP ? eff.quick === false : eff.chat === false);
   ctx.quick = eff.quick !== false;
   for (const opt of [...$("#composer-mode").options]) if (unavailable(opt.value)) opt.remove();
   composer.setMode($("#composer-mode").value);

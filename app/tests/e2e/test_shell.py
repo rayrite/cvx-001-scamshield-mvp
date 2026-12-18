@@ -248,3 +248,18 @@ def test_textarea_focus_ring(page, server_url):
         return s.outlineStyle === 'none' ? 0 : parseFloat(s.outlineWidth);
     })""")
     assert max(rings) >= 3, rings
+
+
+def test_mode_in_the_url_preselects_the_picker(page, server_url):
+    """/chat?mode=skill:corpcheck redirects to /app?mode=skill:corpcheck: the picker follows it."""
+    page.goto(f"{server_url}/chat?mode=skill:corpcheck", wait_until="domcontentloaded")
+    ready(page)
+    assert "/app?mode=skill:corpcheck" in page.url
+    expect(page.locator("#composer-mode")).to_have_value("skill:corpcheck")
+    expect(page.locator("#composer-worry-chip")).to_be_hidden()
+    page.goto(f"{server_url}/check?mode=skill:recall-check", wait_until="domcontentloaded")
+    ready(page)
+    expect(page.locator("#composer-mode")).to_have_value("skill:recall-check")
+    page.goto(f"{server_url}/app?mode=nonsense", wait_until="domcontentloaded")
+    ready(page)
+    expect(page.locator("#composer-mode")).to_have_value("check")

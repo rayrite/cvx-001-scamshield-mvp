@@ -238,3 +238,87 @@ def test_error_message(page, server_url):
     with page.expect_request(lambda r: r.method == "POST" and r.url.endswith("/api/jobs")) as req:
         retry.click()
     assert req.value.post_data_json["text"] == SUBJECT
+
+
+def test_poll_blips_do_not_end_the_check(page, server_url):
+    """R35: a failing poll backs off (2 s, 4 s, 8 s, 15 s) and says "Reconnecting…"; it is not an error."""
+    fails = {"left": 4, "seen": 0}
+
+    def flaky(route):
+        if route.request.method != "GET" or fails["left"] == 0:
+            return route.fallback()
+        fails["left"] -= 1
+        fails["seen"] += 1
+        return route.fulfill(status=503, content_type="application/json", body='{"detail": "busy"}')
+
+    page.clock.install()                 # the backed-off retries are fast-forwarded, not waited out
+    page.route(re.compile(r"/api/jobs/j_[0-9a-f]+$"), flaky)
+    open_app(page, server_url)
+    send(page)
+
+    conn = page.locator("#conn-status")
+    expect(conn).to_have_text("Reconnecting…")
+    expect(conn).to_have_attribute("role", "status")
+    assert page.locator("#thread-col #conn-status").count() == 0       # outside the live log
+    for step in (2_000, 4_000, 8_000, 15_000):
+        expect(page.locator("#thread-col .err")).to_have_count(0)
+        page.clock.run_for(step)
+    page.wait_for_function("() => document.getElementById('conn-status').textContent === ''")
+    assert fails["seen"] == 4
+    thread = page.locator("#thread-col")
+    expect(thread.locator(".err")).to_have_count(0)
+    expect(thread.get_by_role("button", name="Try again")).to_have_count(0)
+    for _ in range(10):                   # ... and the check carries on to its gate
+        if page.locator(".gate[data-open]").count():
+            break
+        page.clock.run_for(2_000)
+        page.wait_for_timeout(300)
+    open_gate(page)
+    expect(thread.locator(".err")).to_have_count(0)
+
+
+def test_missing_check_offers_a_new_check(page, server_url):
+    """R35: a 404 is final: "New check", never "Try again" (there is nothing to resend)."""
+    page.goto(f"{server_url}/app?c=check:j_00000000", wait_until="domcontentloaded")
+    page.wait_for_function("document.documentElement.dataset.ready === '1'")
+    thread = page.locator("#thread-col")
+    expect(thread).to_contain_text("We can't find this check any more.")
+    expect(thread.get_by_role("button", name="Try again")).to_have_count(0)
+    expect(page.locator("#conn-status")).to_have_text("")
+    thread.get_by_role("button", name="New check").click()
+    expect(page.locator("#empty")).to_be_visible()
+
+
+def test_gate_decision_by_keyboard_moves_focus_to_the_composer(page, server_url):
+    """R36: the reply buttons are disabled once used, so focus goes on to the message box."""
+    open_app(page, server_url)
+    send(page)
+    wrap = open_gate(page).get_by_role("button", name=re.compile("No, wrap up now"))
+    wrap.focus()
+    page.keyboard.press("Enter")
+    expect(page.locator("#composer-input")).to_be_focused()
+    assert page.evaluate("document.activeElement.id") == "composer-input"
+    expect(page.locator(".v-card")).to_be_visible(timeout=STAGE)
+
+
+def test_image_only_check_reads_your_screenshot(page, server_url):
+    """The server is sent a stock sentence for a screenshot alone; the user never sees it."""
+    png = ("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk"
+           "YPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")
+    open_app(page, server_url)
+    page.locator("#composer-file").set_input_files(files=[{
+        "name": "shot.png", "mimeType": "image/png",
+        "buffer": __import__("base64").b64decode(png.split(",", 1)[1])}])
+    expect(page.locator("#composer-thumbs img")).to_have_count(1)
+    with page.expect_request(lambda r: r.method == "POST" and r.url.endswith("/api/jobs")) as req:
+        page.locator("#composer-input").press("Enter")
+    assert req.value.post_data_json["text"] == "Please check the attached screenshot."
+    thread = page.locator("#thread-col")
+    expect(thread.locator(".tracker .tr-hd b")).to_have_text("Checking your screenshot")
+    expect(thread.locator(".msg.user")).not_to_contain_text("Please check the attached screenshot.")
+    expect(page.locator("#title")).to_contain_text("your screenshot")
+    expect(page).to_have_url(re.compile(r"/app\?c=check(:|%3A)j_[0-9a-f]+$"))
+    page.reload(wait_until="domcontentloaded")             # opened from its link: the stored text is hidden too
+    page.wait_for_function("document.documentElement.dataset.ready === '1'")
+    expect(thread.locator(".msg.user").first).not_to_contain_text("Please check the attached screenshot.")
+    expect(page.locator("#title")).to_contain_text("your screenshot")

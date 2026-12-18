@@ -22,6 +22,7 @@
 
 import * as api from "./api.js";
 import { FOLLOW_UPS, cleanMarkdown, messageActions } from "./actions.js";
+import { FOLLOW_UP } from "./composer.js";
 import { asst, fullReport, onPinWidthChange, pinCompact, reconcile, scrollToTop, userMsg } from "./check-flow.js";
 import { esc, icon, verdictGlyph, BANDS } from "./glyphs.js";
 import { compactRow, indicatorCards, REC_COPY, SEPARATE_NOTE } from "./indicators-view.js";
@@ -91,7 +92,8 @@ function callBlock(id, ind, { open, chosen }) {
   // the server's `recommend`; the §5.4 sentence needs a reported ripeness it agrees with
   const lvl = ind?.ripeness?.level ?? null;
   const rec = lvl === "low" || ind?.recommend === "wrap" ? "wrap" : "dig";
-  const tag = lvl === "medium" ? "Optional" : "Recommended";
+  // a reply that reports no indicator at all has nothing to base a recommendation on
+  const tag = lvl === "medium" ? "Optional" : hasIndicators(ind) ? "Recommended" : null;
   const agrees = lvl === "medium" || (lvl === "low" && rec === "wrap") || (lvl === "high" && rec === "dig");
   const why = lvl && agrees ? `<p class="why-rec">${REC_COPY[lvl]}</p>` : "";
   const btn = (kind) => {
@@ -99,7 +101,7 @@ function callBlock(id, ind, { open, chosen }) {
     const mine = !open && chosen === kind;
     return `<button type="button" class="reply${pri ? " pri" : ""}${mine ? " chosen" : ""}" data-chat-reply="${kind}"${open ? "" : " disabled"}>` +
       `${mine ? `${icon("done")}<span class="sr">Your choice: </span>` : ""}${REPLY[kind]}` +
-      `${pri ? ` <span class="rec">${tag}</span>` : ""}</button>`;
+      `${pri && tag ? ` <span class="rec">${tag}</span>` : ""}</button>`;
   };
   return `<section class="gate chat-call${open ? "" : " past"}" aria-labelledby="${esc(id)}">` +
     `<h3 id="${esc(id)}">Your call: dig deeper?${open ? "" : ' <span class="answered">Answered</span>'}</h3>${why}` +
@@ -343,6 +345,8 @@ function wire(thread) {
         s.ctx.composer.focusWith(ASK_PLACEHOLDER);
       } else {
         send(s, SENDS[kind]);
+        // the replies are disabled while the turn runs: focus goes on to the composer (R36)
+        s.ctx.composer.focusWith();
       }
       return;
     }
@@ -380,6 +384,8 @@ export function leaveChat() {
 // The pinned row follows the viewport width and the view (it is hidden in Report), and a
 // view change moves the cards between the thread and the panel.
 onPinWidthChange(() => renderPin(session));
+// marked + DOMPurify arrive async: the full report is drawn again as markdown once they have
+addEventListener("load", () => session?.alive && session.html.size && render(session));
 new MutationObserver(() => {
   if (session?.alive && session.panel !== panelShown()) render(session);
   else renderPin(session);
@@ -393,6 +399,7 @@ new MutationObserver(() => {
 export async function runChat(ctx, { conversationId = null, mode = null, text = "", images = [] } = {}) {
   const s = begin(ctx, { cid: conversationId, mode });
   if (!conversationId) {
+    if (mode) ctx.composer.setMode(mode);      // a chip's quick chat shows "Follow-up" in the picker
     if (text || images.length) await send(s, text, images);
     return;
   }
@@ -417,13 +424,13 @@ export async function runChat(ctx, { conversationId = null, mode = null, text = 
 }
 
 /**
- * True when a message typed in the composer belongs to the open chat. A skill chat is bound
- * to its skill, so choosing a different skill in the picker starts a new conversation; a
- * quick chat has no picker entry and always continues.
+ * True when a message typed in the composer belongs to the open chat. A chat is bound to its
+ * picker entry ("Follow-up" for a quick chat), so choosing another one starts a new
+ * conversation.
  */
 export function chatContinues(mode) {
   const s = session;
-  return Boolean(s?.alive) && (!isSkill(s.mode) || !mode || s.mode === mode);
+  return Boolean(s?.alive) && (!mode || s.mode === mode || (mode === FOLLOW_UP && !isSkill(s.mode)));
 }
 
 /** Send the composer's text in the open chat. Returns false when no chat is open or it is busy. */

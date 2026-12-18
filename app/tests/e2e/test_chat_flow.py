@@ -173,6 +173,11 @@ def test_chat_go_sends_go(page, server_url):
     expect(past.locator(".reply.chosen")).to_contain_text("Yes, dig deeper")
     expect(past.locator(".reply:not(:disabled)")).to_have_count(0)
     expect(page.locator(".chat-call:not(.past)")).to_have_count(1)    # the new reply asks again
+    # ... but it reports no indicators, so nothing is "Recommended" (the buttons stay)
+    asks = page.locator(".chat-call:not(.past)")
+    expect(asks.locator(".rec")).to_have_count(0)
+    for name in ("Yes, dig deeper", "No, wrap up now", "Look at something specific…"):
+        expect(asks.get_by_role("button", name=name)).to_be_enabled()
     expect(page).to_have_url(CHAT_URL)
 
 
@@ -391,6 +396,8 @@ def test_recheck_badge(page, server_url):
         return page.locator("#history .sb-item").filter(has=page.locator(".t", has_text=re.compile(f"^{title}$")))
 
     expect(row("Needs a re-check").locator(".rechk")).to_have_text("Re-check")
+    expect(row("Needs a re-check").locator(".rechk")).to_have_attribute(
+        "title", "Worth digging more: new information is likely")         # plain words, not "ripeness"
     expect(row("Needs a re-check").locator(".t2")).to_have_text("Sure: Medium · Dig more: High")
     expect(row("A chat").locator(".rechk")).to_have_text("Re-check")
     expect(row("Settled shop").locator(".rechk")).to_have_count(0)
@@ -480,7 +487,9 @@ def test_reopened_chat_renders_sections(page, server_url):
     expect(reply.locator(".ev-against li")).to_have_text("Fake reviews 1")
     expect(reply.locator(".ev-for")).to_contain_text("We looked for signs in its favor and found none.")
     expect(reply.get_by_role("heading", name="What to do now")).to_be_visible()
-    expect(reply.locator(".srcs .src")).to_have_text("1BBB profile")
+    # read as "1. BBB profile (opens in a new tab)": the separator and the cue are visually hidden
+    expect(reply.locator(".srcs .src b")).to_have_text("1")
+    expect(reply.get_by_role("link", name="1. BBB profile (opens in a new tab)")).to_be_visible()
     expect(reply.locator("details.full")).not_to_have_attribute("open", "")
     # settled (ripeness Low): final cards, no decision card, the follow-up chips instead
     expect(reply.locator(".sofar")).to_have_count(0)
@@ -704,3 +713,68 @@ def test_message_buttons_are_named_and_large_enough(page, server_url):
                       w: b.getBoundingClientRect().width}))
         .filter((b) => !b.name || b.h < 43.5 || b.w < 43.5)""")
     assert bad == []
+
+
+def test_typed_followup_after_an_answer_is_a_quick_chat(page, server_url):
+    """R34: text typed under a finished check follows up on it; it never starts a new paid check."""
+    open_app(page, server_url)
+    run_check_to_answer(page)
+    jobs = []
+    page.on("request", lambda r: jobs.append(r) if r.method == "POST" and r.url.endswith("/api/jobs") else None)
+
+    box = page.locator("#composer-input")
+    box.fill("How do I report this?")
+    with page.expect_request(CHAT_API) as req:
+        box.press("Enter")
+    body = req.value.post_data_json
+    assert body["mode"] == "quick:scamshield"
+    assert body["conversation_id"] is None
+    assert body["text"].startswith('> Earlier check of "dealznike-outlet.shop": Likely a scam.')
+    assert body["text"].endswith("\n\nHow do I report this?")
+    expect(page).to_have_url(CHAT_URL)
+    assert jobs == []
+
+    # the picker says what the composer does now: a follow-up, with no Worry
+    mode = page.locator("#composer-mode")
+    expect(mode).to_have_value("followup")
+    expect(mode.locator("option:checked")).to_have_text("Follow-up")
+    expect(page.locator("#composer-worry-chip")).to_be_hidden()
+    expect(page.locator("#thread-col .follow .reply").first).to_be_visible()
+    with page.expect_request(CHAT_API) as again:
+        send(page, "And my bank?")
+    assert again.value.post_data_json["conversation_id"] is not None
+    assert again.value.post_data_json["mode"] == "quick:scamshield"
+
+    page.get_by_role("button", name="Open menu").click()                # a new check starts from the first entry
+    page.locator("#sidebar").get_by_role("button", name="New check").click()
+    expect(mode).to_have_value("check")
+    expect(page.locator("#composer-worry-chip")).to_be_visible()
+
+
+def test_chat_reply_by_keyboard_moves_focus_to_the_composer(page, server_url):
+    """R36: after "No, wrap up now" in a chat the focus is in the message box, not lost."""
+    open_app(page, server_url)
+    start_chat(page)
+    wrap = page.locator(".chat-call:not(.past)").get_by_role("button", name=re.compile("No, wrap up now"))
+    wrap.focus()
+    with page.expect_request(CHAT_API):
+        page.keyboard.press("Enter")
+    expect(page.locator("#composer-input")).to_be_focused()
+
+
+def test_full_report_renders_once_the_markdown_scripts_load(page, server_url):
+    """The CDN scripts load async: a reply drawn before them is drawn again as markdown after."""
+    page.route(re.compile(r"cdn\.jsdelivr\.net"), lambda r: r.abort())
+    open_app(page, server_url)
+    start_chat(page)
+    full = page.locator("#thread-col details.full").first
+    expect(full.locator("pre")).to_have_count(1)                          # escaped text for now
+    page.evaluate("""() => {
+      window.marked = { parse: (t) => `<p>${t.slice(0, 20)} <a href="https://example.com/src">a source</a></p>` };
+      window.DOMPurify = { sanitize: (h) => h };
+      window.dispatchEvent(new Event('load'));
+    }""")
+    expect(full.locator("pre")).to_have_count(0)
+    link = full.get_by_role("link", name="a source")
+    expect(link).to_have_attribute("target", "_blank")
+    expect(link).to_have_attribute("rel", "noopener noreferrer")

@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Check whether an online store, ad, message or company looks like a scam. ScamShield shows the evidence in plain words.">
 <title>ScamShield</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='13'%3E%F0%9F%9B%A1%EF%B8%8F%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="/udl.css">
@@ -81,6 +82,7 @@
       </div>
 
       <div class="cdock" id="dock">
+        <p class="conn" id="conn-status" role="status"></p>
         <form id="composer" class="composer-box" novalidate>
           <label class="c-label" for="composer-input"><span class="l-empty">What would you like to check?</span><span class="l-thread">Your message</span></label>
           <div class="composer">
@@ -98,6 +100,7 @@
                   <option value="skill:recall-check">Product recall</option>
                   <option value="skill:corpcheck">Company background</option>
                   <option value="skill:product-dig">Product deep-dig</option>
+                  <option value="followup" hidden>Follow-up</option>
                 </select>
                 <span data-icon="chev" class="pick-chev"></span>
               </span>
