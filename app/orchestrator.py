@@ -17,15 +17,17 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import json
+import os
 import re
 
 import httpx
 
+import indicators
 import jobs
 import skillkit
 import zai
 
-DEMO = "ZAI_API_KEY" not in __import__("os").environ
+DEMO = os.getenv("SCAMSHIELD_FORCE_DEMO") == "1" or "ZAI_API_KEY" not in os.environ
 
 
 # --- AGENTMETA parsing (lenient; defaults keep the machine moving) -------------
@@ -85,15 +87,9 @@ async def _run_model_stage(job: dict, stage: str, stage_label: str, user_msg: st
 
 
 def _close_stage(job: dict, entry: dict) -> None:
-    """Parse AGENTMETA, update verdict history, set the gate, persist."""
+    """Parse AGENTMETA, set the gate, update verdict history, persist."""
     meta = parse_agentmeta(entry["content"])
     label = meta.get("label") or ("snap" if meta.get("snap") else "provisional")
-    job["verdict_history"].append({
-        "stage": meta.get("stage_label") or entry["stage_label"],
-        "verdict": f"{meta.get('verdict_band', '?')} {meta.get('verdict', '?')}".strip(),
-        "confidence": meta.get("confidence", "?"),
-        "label": label,
-    })
     if meta.get("snap"):
         job["gate"] = {
             "kind": "post_snap",
@@ -109,6 +105,13 @@ def _close_stage(job: dict, entry: dict) -> None:
             "pushback": rec.startswith("consolid"),
             "overall_gauge": meta.get("overall_gauge", ""),
         }
+    job["verdict_history"].append({
+        "stage": meta.get("stage_label") or entry["stage_label"],
+        "verdict": f"{meta.get('verdict_band', '?')} {meta.get('verdict', '?')}".strip(),
+        "confidence": meta.get("confidence", "?"),
+        "label": label,
+        "indicators": indicators.from_stage(meta, entry["content"], job["gate"], final=False),
+    })
     job["status"] = "awaiting_gate"
     jobs.write_report_file(job)
     jobs.save(job)
@@ -297,6 +300,7 @@ async def consolidate(jid: str) -> None:
             "verdict": f"{meta.get('verdict_band', '?')} {meta.get('verdict', '?')}".strip(),
             "confidence": meta.get("confidence", "?"),
             "label": meta.get("label", "final"),
+            "indicators": indicators.from_stage(meta, job["report"], None, final=True),
         })
         job["status"] = "done"
         job["stage_number"] = job["stage_number"] or 1

@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScamShield UI Redesign Playground</title>
+<style>
+/* ============ playground chrome (dark, system font) ============ */
+*{box-sizing:border-box}
+:root{
+  --c-bg:#101216; --c-panel:#181b21; --c-panel2:#1f232b; --c-line:#2c313b;
+  --c-ink:#e8ebf0; --c-muted:#9aa3b2; --c-accent:#7cb8ff; --c-accent-soft:#1a2634;
+  --c-good:#6fd8a4; --c-warn:#efc26b; --c-bad:#f49b8b;
+  --mono:ui-monospace,"Cascadia Mono",Consolas,monospace;
+}
+html,body{margin:0}
+body{background:var(--c-bg);color:var(--c-ink);font:15px/1.55 system-ui,"Segoe UI",Roboto,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+.chrome-top{display:flex;align-items:baseline;gap:14px;padding:14px 20px;border-bottom:1px solid var(--c-line);flex-wrap:wrap}
+.chrome-top h1{font-size:1.05rem;margin:0;font-weight:700}
+.chrome-top .sub{color:var(--c-muted);font-size:.85rem}
+.chrome-top .branch{margin-left:auto;font:.75rem var(--mono);color:var(--c-muted);background:var(--c-panel);border:1px solid var(--c-line);border-radius:999px;padding:3px 10px}
+.layout{display:grid;grid-template-columns:330px minmax(0,1fr);gap:0;min-height:calc(100vh - 52px)}
+.controls{border-right:1px solid var(--c-line);padding:16px;overflow-y:auto;max-height:calc(100vh - 52px)}
+.stage-col{display:flex;flex-direction:column;min-width:0}
+@media (max-width:900px){.layout{grid-template-columns:1fr}.controls{max-height:none;border-right:none;border-bottom:1px solid var(--c-line)}}
+
+.ctl-group{margin-bottom:18px}
+.ctl-group>h2{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--c-muted);margin:0 0 8px;font-weight:600}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{background:var(--c-panel);border:1px solid var(--c-line);border-radius:8px;padding:6px 11px;font-size:.84rem;color:var(--c-muted)}
+.seg button[aria-pressed=true]{background:var(--c-accent-soft);border-color:var(--c-accent);color:var(--c-ink);font-weight:600}
+.seg button:focus-visible,.dcard:focus-visible,.preset:focus-visible{outline:2px solid var(--c-accent);outline-offset:2px}
+.presets{display:flex;flex-wrap:wrap;gap:6px}
+.preset{background:var(--c-panel2);border:1px solid var(--c-line);border-radius:999px;padding:5px 12px;font-size:.8rem}
+.preset:hover{border-color:var(--c-accent)}
+.dcards{display:grid;gap:8px}
+.dcard{display:block;text-align:left;background:var(--c-panel);border:1px solid var(--c-line);border-radius:10px;padding:10px 12px;width:100%}
+.dcard[aria-pressed=true]{border-color:var(--c-accent);background:var(--c-accent-soft)}
+.dcard .nm{font-weight:700;font-size:.92rem;display:flex;align-items:center;gap:8px}
+.dcard .ds{color:var(--c-muted);font-size:.78rem;margin-top:2px}
+.dots{display:inline-flex;gap:4px;margin-left:auto}
+.dots i{width:10px;height:10px;border-radius:50%;display:block}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--c-panel);border:1px solid var(--c-line);border-radius:10px;padding:8px 12px;margin-bottom:6px}
+.toggle-row .lbl{font-size:.86rem}
+.toggle-row .lbl small{display:block;color:var(--c-muted);font-size:.74rem}
+.switch{position:relative;width:40px;height:22px;flex:none;background:var(--c-line);border-radius:999px;border:none;transition:background .15s}
+.switch[aria-checked=true]{background:var(--c-accent)}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
+.switch[aria-checked=true]::after{left:21px}
+details.notes{background:var(--c-panel);border:1px solid var(--c-line);border-radius:10px;padding:8px 12px;margin-bottom:6px}
+details.notes summary{cursor:pointer;font-size:.86rem;font-weight:600}
+details.notes p{font-size:.8rem;color:var(--c-muted);margin:8px 0 2px}
+details.notes ul{margin:6px 0 2px;padding-left:18px;font-size:.78rem;color:var(--c-muted)}
+details.notes li{margin:3px 0}
+
+/* ============ preview stage ============ */
+.stage-bar{display:flex;align-items:center;gap:10px;padding:10px 18px;border-bottom:1px solid var(--c-line);flex-wrap:wrap}
+.stage-bar .now{font-size:.85rem;color:var(--c-muted)}
+.stage-bar .now b{color:var(--c-ink)}
+.stage{flex:1;display:flex;align-items:flex-start;justify-content:center;padding:22px 18px;overflow:auto;background:
+  radial-gradient(1200px 500px at 70% -10%, #171a20 0%, var(--c-bg) 60%)}
+.frame-phone{width:390px;height:800px;flex:none;border:10px solid #26282e;border-radius:44px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5);position:relative;background:#000}
+.frame-phone .scroll{height:100%;overflow-y:auto;scrollbar-width:thin}
+.frame-desktop{width:min(100%,980px);height:760px;flex:none;border:1px solid var(--c-line);border-radius:12px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.frame-desktop .scroll{height:100%;overflow-y:auto;scrollbar-width:thin}
+.scroll{font-size:16px;overflow-anchor:none} /* overridden inline by text-size control */
+
+/* ============ prompt output ============ */
+.prompt-wrap{border-top:1px solid var(--c-line);padding:14px 18px 18px}
+.prompt-wrap h2{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--c-muted);margin:0 0 8px}
+.prompt-box{background:var(--c-panel);border:1px solid var(--c-line);border-radius:10px;padding:12px 14px;font-size:.84rem;line-height:1.6;white-space:pre-wrap;max-height:180px;overflow-y:auto}
+.copy-row{display:flex;gap:10px;align-items:center;margin-top:10px}
+.copy-btn{background:var(--c-accent);color:#0b1220;border:none;border-radius:8px;padding:8px 18px;font-weight:700}
+.copy-btn:hover{filter:brightness(1.1)}
+.copy-msg{color:var(--c-good);font-size:.82rem;opacity:0;transition:opacity .2s}
+.copy-msg.show{opacity:1}
+
+/* ============ mockup base (inside frame; em-scaled) ============ */
+.mock{min-height:100%;background:var(--bg);color:var(--ink);font-family:var(--f-body);line-height:1.55;
+  --bw:1px;--rad:14px;--sh:0 1px 2px rgba(10,15,25,.05),0 6px 18px rgba(10,15,25,.06)}
+.mock *{box-sizing:border-box}
+.mock a{color:var(--accent-ink)}
+.mock .wrap{max-width:64em;margin:0 auto;padding:0 1.25em}
+.mock h1,.mock h2,.mock h3{font-family:var(--f-display);line-height:1.2;margin:0}
+.mock p{margin:0}
+.mock button{font:inherit;cursor:pointer}
+.mock .m-header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:.9em;padding:.8em 1.25em;background:var(--card);border-bottom:var(--bw) solid var(--line)}
+.mock .logo{display:flex;align-items:center;gap:.45em;font-weight:700;font-size:1.05em;color:var(--ink);text-decoration:none}
+.mock .logo svg{width:1.25em;height:1.25em;color:var(--accent)}
+.mock .m-nav{display:flex;gap:.2em;margin-left:auto;flex-wrap:wrap}
+.mock .m-nav a{color:var(--muted);text-decoration:none;padding:.35em .7em;border-radius:.6em;font-size:.9em}
+.mock .m-nav a.on{color:var(--accent-ink);background:var(--accent-soft);font-weight:600}
+.mock .mode-chip{font-size:.8em;border:var(--bw) solid var(--warn);color:var(--warn);background:var(--warn-soft);border-radius:999px;padding:.15em .7em;font-weight:600}
+.mock main{padding:1.4em 0 3em}
+.mock .m-title{font-size:1.9em;font-weight:700;letter-spacing:-.01em}
+.mock .m-sub{color:var(--muted);margin-top:.5em;font-size:1em;max-width:34em}
+.mock .panel{background:var(--card);border:var(--bw) solid var(--line);border-radius:var(--rad);padding:1.1em 1.2em;box-shadow:var(--sh)}
+.mock .btn{display:inline-flex;align-items:center;justify-content:center;gap:.5em;background:var(--accent);color:var(--btn-ink,#fff);border:none;border-radius:calc(var(--rad) * .7);padding:.7em 1.4em;font-weight:700;font-size:1em;min-height:2.75em}
+.mock .btn.ghost{background:var(--card);color:var(--ink);border:var(--bw) solid var(--line);font-weight:600}
+.mock .btn.soft{background:var(--accent-soft);color:var(--accent-ink);font-weight:600}
+.mock .btn.big{width:100%;font-size:1.08em;padding:.85em 1.4em}
+.mock .btn:focus-visible,.mock a:focus-visible,.mock summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.mock label.f{display:block;font-weight:600;font-size:.92em;margin:0 0 .35em}
+.mock textarea,.mock select{width:100%;border:var(--bw) solid var(--line);border-radius:calc(var(--rad) * .7);background:var(--bg);color:var(--ink);font:inherit;padding:.7em .8em}
+.mock textarea{min-height:5.5em;resize:vertical}
+.mock textarea:focus,.mock select:focus{outline:3px solid var(--accent);outline-offset:1px}
+.mock .hint{color:var(--muted);font-size:.85em;margin-top:.7em}
+.mock .row{display:flex;gap:.7em;align-items:center;flex-wrap:wrap;margin-top:.8em}
+.mock .filebtn{display:inline-flex;align-items:center;gap:.5em;border:var(--bw) dashed var(--muted);border-radius:calc(var(--rad) * .7);padding:.6em 1em;color:var(--muted);font-size:.92em;background:transparent;min-height:2.75em}
+.mock .filebtn svg{width:1.1em;height:1.1em}
+.mock h2.sec{font-size:1.15em;margin:1.6em 0 .6em}
+.mock .chips{display:flex;gap:.5em;flex-wrap:wrap;margin-top:1em}
+.mock .chip{border:var(--bw) solid var(--line);background:var(--card);border-radius:999px;padding:.3em .9em;font-size:.85em;color:var(--muted)}
+.mock ol.steps{list-style:none;margin:.8em 0 0;padding:0;counter-reset:st}
+.mock ol.steps li{counter-increment:st;display:flex;gap:.8em;padding:.7em 0;border-bottom:var(--bw) solid var(--line);align-items:flex-start}
+.mock ol.steps li:last-child{border-bottom:none}
+.mock ol.steps li::before{content:counter(st);flex:none;width:1.7em;height:1.7em;display:grid;place-items:center;font-weight:700;font-size:.9em;border-radius:.5em;background:var(--accent-soft);color:var(--accent-ink)}
+.mock ol.steps b{display:block;font-size:.98em}
+.mock ol.steps span{color:var(--muted);font-size:.88em}
+.mock .honest{margin-top:1.6em;border:var(--bw) solid var(--line);border-left:.35em solid var(--warn);background:var(--card);border-radius:calc(var(--rad) * .7);padding:.8em 1em;font-size:.85em;color:var(--muted)}
+.mock .m-foot{border-top:var(--bw) solid var(--line);padding:1.2em 1.25em 2em;color:var(--muted);font-size:.85em}
+.mock .m-foot .wrap{padding:0}
+
+/* intake teaser on home */
+.mock .teaser{display:flex;gap:.6em;margin-top:1.2em;flex-wrap:wrap}
+.mock .teaser .fake-input{flex:1;min-width:12em;display:flex;align-items:center;border:var(--bw) solid var(--line);background:var(--card);border-radius:calc(var(--rad) * .7);padding:.7em .9em;color:var(--muted);font-size:.95em}
+
+/* progress */
+.mock .casebar{display:flex;align-items:center;gap:.6em;flex-wrap:wrap;margin-bottom:1em}
+.mock .case-id{font-family:var(--f-mono);font-size:.8em;color:var(--muted);border:var(--bw) solid var(--line);border-radius:.5em;padding:.2em .6em;background:var(--card)}
+.mock .live{display:inline-flex;align-items:center;gap:.5em;font-weight:700;font-size:.9em;color:var(--accent-ink);background:var(--accent-soft);border-radius:999px;padding:.3em .9em}
+.mock .live i{width:.6em;height:.6em;border-radius:50%;background:var(--accent);flex:none}
+.mock[data-motion="on"] .live i{animation:pulse 1.6s ease-in-out infinite}
+.mock .live.pause{background:var(--warn-soft);color:var(--warn)}
+.mock .live.pause i{background:var(--warn)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.mock .sr-note{font-size:.82em;color:var(--muted)}
+.mock ol.track{list-style:none;margin:0;padding:0}
+.mock ol.track li{display:flex;gap:.8em;padding:.65em 0;border-bottom:var(--bw) solid var(--line);align-items:flex-start}
+.mock ol.track li:last-child{border-bottom:none}
+.mock .tdot{flex:none;width:1.5em;height:1.5em;border-radius:50%;display:grid;place-items:center;font-size:.8em;font-weight:700;margin-top:.1em}
+.mock .tdot.done{background:var(--good-soft);color:var(--good);border:var(--bw) solid var(--good)}
+.mock .tdot.active{background:var(--accent-soft);color:var(--accent-ink);border:var(--bw) solid var(--accent)}
+.mock .tdot.wait{background:var(--card);color:var(--muted);border:var(--bw) solid var(--line)}
+.mock[data-motion="on"] .tdot.active{animation:pulse 1.6s ease-in-out infinite}
+.mock ol.track b{display:block;font-size:.95em}
+.mock ol.track .tm{color:var(--muted);font-size:.85em;font-family:var(--f-mono)}
+.mock ol.track li.wait b{color:var(--muted)}
+.mock .nowline{margin-top:.9em;font-size:.92em;background:var(--accent-soft);border-radius:calc(var(--rad) * .7);padding:.7em .9em;color:var(--accent-ink)}
+.mock .gate{margin-top:1.1em;border:var(--bw) solid var(--warn);background:var(--warn-soft);border-radius:var(--rad);padding:1em 1.1em}
+.mock .gate h2{font-size:1.1em}
+.mock .gate p{font-size:.92em;margin-top:.4em}
+.mock .gate .gauge{font-size:.84em;color:var(--warn);margin-top:.6em}
+.mock .gate .btns{display:flex;gap:.6em;flex-wrap:wrap;margin-top:.8em}
+.mock .gate textarea{margin-top:.7em;min-height:3.4em;background:var(--card)}
+.mock .evrow{display:flex;gap:.7em;padding:.6em 0;border-bottom:var(--bw) solid var(--line);font-size:.9em;align-items:baseline}
+.mock .evrow:last-child{border-bottom:none}
+.mock .evrow .src{margin-left:auto;font-family:var(--f-mono);font-size:.82em;color:var(--muted);white-space:nowrap}
+.mock .evrow svg{width:1em;height:1em;flex:none;transform:translateY(.15em)}
+
+/* verdict */
+.mock .verdict{border-radius:var(--rad);padding:1.2em 1.3em;border:var(--bw) solid var(--bad);background:var(--bad-soft);color:var(--ink);display:flex;gap:1em;align-items:flex-start}
+.mock .verdict .vicon{flex:none;width:2.6em;height:2.6em;color:var(--bad)}
+.mock .verdict .vword{font-size:1.5em;font-weight:800;color:var(--bad);letter-spacing:-.01em}
+.mock .verdict .vsent{margin-top:.35em;font-size:.98em}
+.mock .inds{display:grid;grid-template-columns:repeat(3,1fr);gap:.8em;margin-top:1em}
+.mock .ind{background:var(--card);border:var(--bw) solid var(--line);border-radius:var(--rad);padding:.9em 1em;box-shadow:var(--sh)}
+.mock .ind .il{font-size:.8em;font-weight:700;color:var(--muted)}
+.mock .ind .iv{font-size:1.12em;font-weight:800;margin-top:.25em}
+.mock .ind .term{font-family:var(--f-mono);font-size:.78em;color:var(--muted);margin-top:.15em}
+.mock .meter{height:.5em;border-radius:999px;background:var(--line);margin-top:.6em;overflow:hidden}
+.mock .meter i{display:block;height:100%;background:var(--accent);border-radius:999px}
+.mock .scale{display:flex;gap:.3em;margin-top:.6em}
+.mock .scale i{flex:1;height:.5em;border-radius:999px;background:var(--line)}
+.mock .scale i.on{background:var(--bad)}
+.mock .scale i.on.g{background:var(--good)}
+.mock .scale i.on.w{background:var(--warn)}
+.mock .scale i.on.a{background:var(--accent)}
+.mock .ind details{margin-top:.5em}
+.mock .ind summary{cursor:pointer;font-size:.85em;color:var(--accent-ink)}
+.mock .ind details p{font-size:.85em;color:var(--muted);margin-top:.35em}
+.mock .evcols{display:grid;grid-template-columns:1fr 1fr;gap:.9em;margin-top:1.2em}
+.mock .evcol{background:var(--card);border:var(--bw) solid var(--line);border-radius:var(--rad);padding:.9em 1em}
+.mock .evcol h3{font-size:.95em;display:flex;gap:.5em;align-items:center}
+.mock .evcol h3 svg{width:1.1em;height:1.1em}
+.mock .evcol.against h3{color:var(--bad)}
+.mock .evcol.for h3{color:var(--good)}
+.mock .fairnote{font-size:.85em;color:var(--muted);margin-top:.7em}
+.mock .nextrow{display:flex;gap:.6em;flex-wrap:wrap;margin-top:1.2em}
+.mock .recentlist{list-style:none;margin:.4em 0 0;padding:0}
+.mock .recentlist li{display:flex;gap:.8em;padding:.6em 0;border-bottom:var(--bw) solid var(--line);font-size:.9em;align-items:baseline}
+.mock .recentlist .st{font-weight:700;font-size:.85em;min-width:7em}
+.mock .recentlist .st.bad{color:var(--bad)} .mock .recentlist .st.good{color:var(--good)} .mock .recentlist .st.warn{color:var(--warn)}
+
+/* phone tab bar (pocket) */
+.mock .tabbar{display:none;position:sticky;bottom:0;z-index:6;background:var(--card);border-top:var(--bw) solid var(--line);padding:.4em .6em calc(.4em + .3em);gap:.2em}
+.mock .tabbar a{flex:1;display:flex;flex-direction:column;align-items:center;gap:.15em;text-decoration:none;color:var(--muted);font-size:.78em;padding:.4em 0;border-radius:.8em}
+.mock .tabbar a.on{color:var(--accent-ink);background:var(--accent-soft);font-weight:700}
+.mock .tabbar svg{width:1.5em;height:1.5em}
+
+/* ============ direction skins ============ */
+/* --- Plain Sight: civic clarity, Verdana, black rules, stamps --- */
+.mock[data-dir="plainsight"]{--f-body:Verdana,"DejaVu Sans",Tahoma,sans-serif;--f-display:Verdana,"DejaVu Sans",Tahoma,sans-serif;--f-mono:Consolas,"Cascadia Mono",monospace;--bw:2px;--rad:6px;--sh:none}
+.mock[data-dir="plainsight"] a{text-decoration:underline}
+.mock[data-dir="plainsight"] .m-title{font-size:1.75em;letter-spacing:0}
+.mock[data-dir="plainsight"] .verdict{border-width:3px;background:var(--card);border-color:var(--bad);border-left-width:.6em}
+.mock[data-dir="plainsight"] .verdict .vword{text-transform:none}
+.mock[data-dir="plainsight"] .ind{border-left:.4em solid var(--accent)}
+.mock[data-dir="plainsight"] .ind:nth-child(1){border-left-color:var(--bad)}
+.mock[data-dir="plainsight"] .ind:nth-child(2){border-left-color:var(--accent)}
+.mock[data-dir="plainsight"] .ind:nth-child(3){border-left-color:var(--warn)}
+.mock[data-dir="plainsight"] ol.steps li::before{border-radius:0;border:2px solid var(--ink);background:var(--card);color:var(--ink)}
+.mock[data-dir="plainsight"] .btn{border-radius:4px}
+.mock[data-dir="plainsight"] .m-nav a.on{border:2px solid var(--accent-ink);background:var(--card)}
+.mock[data-dir="plainsight"] .gate{border-width:2px;border-left-width:.6em}
+
+/* --- Harbor: calm guardian, Georgia display, soft rounded cards --- */
+.mock[data-dir="harbor"]{--f-body:Candara,"Trebuchet MS","Segoe UI",sans-serif;--f-display:Georgia,"Palatino Linotype",serif;--f-mono:"Cascadia Mono",Consolas,monospace;--bw:1px;--rad:18px;--sh:0 1px 2px rgba(20,40,30,.05),0 8px 24px rgba(20,40,30,.07)}
+.mock[data-dir="harbor"] .m-title{font-size:2.05em;font-weight:700}
+.mock[data-dir="harbor"] .verdict{position:relative;overflow:hidden;border-color:var(--line);background:var(--card)}
+.mock[data-dir="harbor"] .verdict::before{content:"";position:absolute;inset:auto -3em -6em auto;width:14em;height:14em;border-radius:50%;background:radial-gradient(circle,var(--bad-soft) 0%,transparent 70%);pointer-events:none}
+.mock[data-dir="harbor"] .verdict .vicon{background:var(--bad-soft);border-radius:50%;padding:.5em;width:3.2em;height:3.2em}
+.mock[data-dir="harbor"] .verdict > div{position:relative}
+.mock[data-dir="harbor"] .verdict .vword{font-family:var(--f-display);font-weight:700;color:var(--ink);font-size:1.45em}
+.mock[data-dir="harbor"] .verdict .vsent{color:var(--ink)}
+.mock[data-dir="harbor"] .btn{border-radius:999px}
+.mock[data-dir="harbor"] .ind{border-top:.35em solid var(--accent)}
+.mock[data-dir="harbor"] .ind:nth-child(1){border-top-color:var(--bad)}
+.mock[data-dir="harbor"] .ind:nth-child(3){border-top-color:var(--warn)}
+.mock[data-dir="harbor"] ol.steps li::before{border-radius:50%}
+.mock[data-dir="harbor"] .gate{border-color:var(--line);border-left:.45em solid var(--warn);background:var(--card)}
+
+/* --- Night Watch: dark console, mono ledger, two-pane desktop --- */
+.mock[data-dir="nightwatch"]{--f-body:"Segoe UI",system-ui,sans-serif;--f-display:"Segoe UI",system-ui,sans-serif;--f-mono:"Cascadia Mono",Consolas,monospace;--bw:1px;--rad:10px;--sh:0 1px 0 rgba(255,255,255,.03) inset,0 8px 24px rgba(0,0,0,.25)}
+.mock[data-dir="nightwatch"] .m-title{letter-spacing:-.02em;font-weight:800}
+.mock[data-dir="nightwatch"] .case-id,.mock[data-dir="nightwatch"] .tm,.mock[data-dir="nightwatch"] .src,.mock[data-dir="nightwatch"] .term{letter-spacing:.02em}
+.mock[data-dir="nightwatch"] .verdict{border-left:.5em solid var(--bad);background:var(--card);border-color:var(--line);border-left-color:var(--bad)}
+.mock[data-dir="nightwatch"] .verdict .vword{font-family:var(--f-mono);font-weight:700;font-size:1.3em;text-transform:uppercase;letter-spacing:.04em}
+.mock[data-dir="nightwatch"] .ind{background:var(--card)}
+.mock[data-dir="nightwatch"] .ind .iv{font-family:var(--f-mono)}
+.mock[data-dir="nightwatch"] .btn{border-radius:8px}
+.mock[data-dir="nightwatch"][data-device="desktop"] .verdict-zone{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:1.2em;align-items:start}
+.mock[data-dir="nightwatch"][data-device="desktop"] .verdict-left{position:sticky;top:4em}
+.mock[data-dir="nightwatch"][data-device="desktop"] .inds{grid-template-columns:1fr;margin-top:.9em}
+.mock[data-dir="nightwatch"][data-device="desktop"] .evcols{grid-template-columns:1fr;margin-top:0}
+.mock[data-dir="nightwatch"] .evrow{font-family:var(--f-body)}
+.mock[data-dir="nightwatch"] ol.track li{border-bottom-style:dashed}
+
+/* --- Pocket Shield: mobile companion, big radius, tab bar, full-bleed verdict --- */
+.mock[data-dir="pocket"]{--f-body:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;--f-display:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;--f-mono:"Cascadia Mono",Consolas,monospace;--bw:1px;--rad:22px;--sh:0 2px 6px rgba(25,35,70,.06),0 12px 32px rgba(25,35,70,.08)}
+.mock[data-dir="pocket"] .m-title{font-weight:800;letter-spacing:-.02em;font-size:1.8em}
+.mock[data-dir="pocket"] .btn{border-radius:999px}
+.mock[data-dir="pocket"] .verdict{border:none;background:var(--bad);color:#fff;flex-direction:column;gap:.6em;padding:1.4em 1.3em}
+.mock[data-dir="pocket"] .verdict .vicon{color:#fff;width:3em;height:3em}
+.mock[data-dir="pocket"] .verdict .vword{color:#fff;font-size:1.7em}
+.mock[data-dir="pocket"] .verdict .vsent{color:rgba(255,255,255,.92)}
+.mock[data-dir="pocket"][data-device="phone"] .tabbar{display:flex}
+.mock[data-dir="pocket"][data-device="phone"] .inds{grid-template-columns:1fr}
+.mock[data-dir="pocket"][data-device="phone"] .evcols{grid-template-columns:1fr}
+.mock[data-dir="pocket"][data-device="phone"] .m-nav{display:none}
+.mock[data-dir="pocket"] .ind{border:none}
+.mock[data-dir="pocket"] .gate{border:none;background:var(--warn-soft);border-left:.45em solid var(--warn)}
+
+/* device-level layout (all directions) */
+.mock[data-device="phone"] .m-nav{display:none}
+.mock[data-device="phone"] .tabbar{display:flex}
+.mock[data-device="phone"] .inds{grid-template-columns:1fr}
+.mock[data-device="phone"] .evcols{grid-template-columns:1fr}
+.mock[data-device="phone"] .m-title{font-size:1.55em}
+.mock[data-device="phone"] .wrap{padding:0 1em}
+.mock[data-device="phone"] .m-header{padding:.7em 1em}
+.mock[data-device="desktop"] .home-grid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:1.6em;align-items:start}
+
+/* high contrast + motion off */
+.mock[data-contrast="high"]{--bw:2px}
+.mock[data-contrast="high"] a{text-decoration:underline}
+.mock[data-contrast="high"] .hint,.mock[data-contrast="high"] .m-sub,.mock[data-contrast="high"] .tm,.mock[data-contrast="high"] .src{color:var(--ink)}
+.mock[data-motion="off"] *{animation:none !important;transition:none !important}
+@media (prefers-reduced-motion:reduce){.mock *{animation:none !important}}
+</style>
+</head>
+<body>
+<div class="chrome-top">
+  <h1>ScamShield UI Redesign Playground</h1>
+  <span class="sub">Four hi-fi directions · usability &amp; accessibility first · pick, preview, copy the prompt</span>
+  <span class="branch">feature/ui-redesign-accessibility @ 81c1124</span>
+</div>
+
+<div class="layout">
+  <aside class="controls" aria-label="Design controls">
+    <div class="ctl-group">
+      <h2>Presets</h2>
+      <div class="presets" id="presets"></div>
+    </div>
+    <div class="ctl-group">
+      <h2>Design direction</h2>
+      <div class="dcards" id="dcards"></div>
+    </div>
+    <div class="ctl-group">
+      <h2>Screen</h2>
+      <div class="seg" id="screens"></div>
+    </div>
+    <div class="ctl-group">
+      <h2>Frame &amp; theme</h2>
+      <div class="seg" id="devices" style="margin-bottom:6px"></div>
+      <div class="seg" id="themes"></div>
+    </div>
+    <div class="ctl-group">
+      <h2>Reading comfort</h2>
+      <div class="seg" id="texts" style="margin-bottom:6px"></div>
+      <div class="toggle-row"><span class="lbl">High contrast<small>Stronger rules, darker secondary text</small></span><button class="switch" id="hc" role="switch" aria-checked="false" aria-label="High contrast"></button></div>
+      <div class="toggle-row"><span class="lbl">Calm motion<small>Live pulse on running stages</small></span><button class="switch" id="motion" role="switch" aria-checked="true" aria-label="Calm motion"></button></div>
+    </div>
+    <div class="ctl-group">
+      <h2>Why this direction works</h2>
+      <details class="notes" id="dirnotes" open><summary>Design notes</summary><div id="dirnotes-body"></div></details>
+      <details class="notes"><summary>Accessibility floor (all directions)</summary>
+        <ul>
+          <li>Visible <code>&lt;label&gt;</code> on every input; placeholders are examples, not labels.</li>
+          <li>Stage progress in an <code>aria-live="polite"</code> region; gates announce themselves.</li>
+          <li>Touch targets ≥ 44×44 px; focus rings 3 px, never removed.</li>
+          <li>All text ≥ 4.5:1 contrast, secondary included; 16 px body floor (21 px at extra-large) and every caption scales with it.</li>
+          <li>Status = shape + word + color, never color alone.</li>
+          <li>Skip-to-content link; landmarks; <code>prefers-reduced-motion</code> honored.</li>
+          <li>Verdict, confidence, ripeness stay three separate, independent indicators.</li>
+        </ul>
+      </details>
+    </div>
+  </aside>
+
+  <div class="stage-col">
+    <div class="stage-bar">
+      <span class="now" id="nowline"></span>
+    </div>
+    <div class="stage"><div id="framehost"></div></div>
+    <div class="prompt-wrap">
+      <h2>Implementation prompt (updates live)</h2>
+      <div class="prompt-box" id="prompt"></div>
+      <div class="copy-row">
+        <button class="copy-btn" id="copy">Copy prompt</button>
+        <span class="copy-msg" id="copymsg">Copied to clipboard</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ================= tokens ================= */
+const TOKENS = {
+ plainsight:{
+  personality:"Civic clarity. Reads like a well-run public consumer-protection service: black rules on paper, one functional blue, Verdana at a generous size, and a verdict presented as an official stamp. Nothing decorative; every line encodes information.",
+  layout:"Single left-aligned column, 2 px rules, square-ish corners, no shadows. The verdict is a bordered stamp with a shape glyph; the three indicators are ruled rows with thick colored left edges. Numbered markers only on the genuinely sequential stage list.",
+  light:{bg:"#FAFAF7",card:"#FFFFFF",ink:"#191919",muted:"#454545",line:"#191919",accent:"#005EA8",accentInk:"#004A85",accentSoft:"#E3EEF7",good:"#0B6B3A",goodSoft:"#E4F2E9",warn:"#8A5300",warnSoft:"#FFF1D6",bad:"#B3261E",badSoft:"#FBE9E8"},
+  dark:{bg:"#141414",card:"#1E1E1E",ink:"#F4F4F4",muted:"#CFCFCF",line:"#F4F4F4",accent:"#85BFFF",accentInk:"#A8D2FF",accentSoft:"#16283A",good:"#7ADB9F",goodSoft:"#12291B",warn:"#FFD479",warnSoft:"#2E2410",bad:"#FF9B8E",badSoft:"#331B18"},
+  hc:{light:{muted:"#262626",line:"#000000"},dark:{muted:"#E9E9E9",line:"#FFFFFF"}},
+  type:"Verdana (body and display, heavy weights for hierarchy), Consolas for case ids and source dates",
+  note:"Verdana was chosen for low-vision legibility (wide apertures, distinct glyphs). Black 2 px rules and underlined links follow civic-design practice (gov.uk / RNIB): structure is visible without relying on shadow or color. The stamp treatment makes the verdict feel like a finding, not a marketing claim."
+ },
+ harbor:{
+  personality:"Calm guardian. A reassuring companion for the moment of doubt: mist-green paper, deep pine accent, a serif display face for warmth, soft rounded cards. The verdict arrives as a steady harbor light — clear, never alarmist.",
+  layout:"Narrow centered column, generous whitespace, 18 px corners, one soft shadow level. Verdict is a white card with a quiet radial glow behind a shield glyph; indicators are three topped cards. Buttons are pills; the gate is a calm decision card, not a warning banner.",
+  light:{bg:"#EDF2EE",card:"#FFFFFF",ink:"#182720",muted:"#4E6055",line:"#D3DFD6",accent:"#1E5C46",accentInk:"#174936",accentSoft:"#E0EDE5",good:"#1E6B41",goodSoft:"#E4F3E9",warn:"#8A5A00",warnSoft:"#FBF0DA",bad:"#A3341F",badSoft:"#FAE9E4"},
+  dark:{bg:"#0F1713",card:"#17221B",ink:"#E9F1EA",muted:"#A9BCB0",line:"#28372D",accent:"#82D2AF",accentInk:"#A5E0C6",accentSoft:"#14291F",good:"#7CD8A2",goodSoft:"#122A1C",warn:"#E8C179",warnSoft:"#2C2413",bad:"#F0A18D",badSoft:"#32201A"},
+  hc:{light:{muted:"#2E4034",line:"#7E9486"},dark:{muted:"#D6E4DA",line:"#5C7263"}},
+  type:"Georgia display (warm, institutional trust), Candara / Trebuchet body, Cascadia Mono for metadata",
+  note:"The serif display is deliberate: consumer-advocacy organizations set serif headlines to signal institution, not startup. Pine-on-mist avoids both the current demo blue and the cream/terracotta default. Anxiety reduction is the design goal: one primary action per screen, no red until a finding actually warrants it."
+ },
+ nightwatch:{
+  personality:"Focus console. For evening use and people who want the evidence itself: deep blue-slate, a signal-teal accent, monospace case ids and timestamps, and a vertical evidence ledger. On desktop the verdict stays pinned left while the evidence streams right.",
+  layout:"Two-pane on desktop (sticky verdict + indicators left, evidence ledger right), stacked on phone. 10 px corners, dashed ledger rules, mono metadata. The verdict panel carries a thick colored left lamp; indicator values are set in mono like instrument readouts.",
+  light:{bg:"#F1F4F8",card:"#FFFFFF",ink:"#14202E",muted:"#47596D",line:"#D3DCE7",accent:"#0E6E80",accentInk:"#0A5A69",accentSoft:"#DFEEF1",good:"#0C6B45",goodSoft:"#E2F2E9",warn:"#7A5200",warnSoft:"#FAF0D9",bad:"#A83220",badSoft:"#F9E8E4"},
+  dark:{bg:"#0D1420",card:"#141D2C",ink:"#E8EEF6",muted:"#A0B1C5",line:"#253348",accent:"#5AC2D6",accentInk:"#8AD8E6",accentSoft:"#10262E",good:"#5BC28C",goodSoft:"#10281C",warn:"#E0B45C",warnSoft:"#2C2413",bad:"#E8836D",badSoft:"#321E18"},
+  hc:{light:{muted:"#26364A",line:"#8FA2B8"},dark:{muted:"#D3DEEA",line:"#4A5B74"}},
+  type:"Segoe UI body/display (tight, heavy headings), Cascadia Mono for case ids, stage times, sources, indicator values",
+  note:"Dark is the default here but a full light variant exists for daytime and low-vision users. Mono is used only where it encodes data (ids, dates, readouts) — never as decoration. The pinned-verdict pane means the answer never scrolls away while you read the evidence, which is the core trust behavior of this product."
+ },
+ pocket:{
+  personality:"Pocket companion. Feels like a well-made mobile app: ultramarine accent, 22 px corners, pill buttons, a bottom tab bar in the thumb zone, and a full-bleed verdict card you could screenshot and send to a family member.",
+  layout:"Phone-first single column with sticky bottom tab bar (Check / History / Learn / Settings). Verdict is a full-bleed colored card with a large glyph; indicators stack as tappable cards with 'what does this mean?' disclosures. Desktop keeps the same card language without the tab bar.",
+  light:{bg:"#F3F5FB",card:"#FFFFFF",ink:"#1C2333",muted:"#566179",line:"#DFE4F0",accent:"#4051D9",accentInk:"#3349C4",accentSoft:"#E8EBFB",good:"#0E7A4E",goodSoft:"#E3F3EA",warn:"#96660A",warnSoft:"#FBF1DC",bad:"#C03A2B",badSoft:"#FAE9E6"},
+  dark:{bg:"#101322",card:"#191D31",ink:"#EDF0FA",muted:"#A7AEC6",line:"#2A3049",accent:"#9AA8FF",accentInk:"#B7C1FF",accentSoft:"#1D2340",good:"#6FD8A4",goodSoft:"#12291D",warn:"#EFC26B",warnSoft:"#2D2513",bad:"#F49B8B",badSoft:"#33201B"},
+  hc:{light:{muted:"#333F58",line:"#9AA5C0"},dark:{muted:"#D5DAEA",line:"#4C5470"}},
+  type:"Segoe UI Variable Display (heavy) for headings, Segoe UI Variable Text body, Cascadia Mono for ids",
+  note:"The full-bleed verdict card is the memorable element: one glanceable, shareable answer. Thumb-zone placement (bottom bar, full-width CTA) follows one-handed reach research. White-on-color verdict text is checked at ≥ 4.5:1 in both themes; the glyph + word carry the meaning if color is not perceived."
+ }
+};
+const DIRS = [
+ {id:"plainsight", name:"Plain Sight", tag:"Civic clarity · large type · black rules"},
+ {id:"harbor", name:"Harbor", tag:"Calm guardian · pine & mist · serif warmth"},
+ {id:"nightwatch", name:"Night Watch", tag:"Evidence console · dark ledger · mono readouts"},
+ {id:"pocket", name:"Pocket Shield", tag:"Mobile companion · thumb zone · shareable verdict"}
+];
+const SCREENS = [
+ {id:"home", name:"Home"},
+ {id:"check", name:"Start a check"},
+ {id:"progress", name:"While it works"},
+ {id:"verdict", name:"The verdict"}
+];
+const TEXTS = [{id:"comfort",name:"Comfort",px:16},{id:"large",name:"Large",px:18},{id:"xl",name:"Extra large",px:21}];
+const PRESETS = [
+ {name:"Everyday shopper", s:{dir:"harbor",screen:"verdict",device:"phone",theme:"light",text:"large",hc:false,motion:true}},
+ {name:"Low-vision reader", s:{dir:"plainsight",screen:"verdict",device:"desktop",theme:"light",text:"xl",hc:true,motion:false}},
+ {name:"Night researcher", s:{dir:"nightwatch",screen:"progress",device:"desktop",theme:"dark",text:"comfort",hc:false,motion:true}},
+ {name:"Quick mobile check", s:{dir:"pocket",screen:"check",device:"phone",theme:"light",text:"large",hc:false,motion:true}},
+ {name:"Showcase front door", s:{dir:"harbor",screen:"home",device:"desktop",theme:"light",text:"comfort",hc:false,motion:true}}
+];
+const DEFAULTS = {dir:"harbor",screen:"verdict",device:"phone",theme:"light",text:"large",hc:false,motion:true};
+const state = {...DEFAULTS};
+
+/* ================= icons ================= */
+const IC = {
+ shield:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.5 9.4-8 11-4.5-1.6-8-6-8-11V5z"/></svg>',
+ alert:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3L2 21h20z"/><path d="M12 10v5"/><circle cx="12" cy="18" r=".5" fill="currentColor"/></svg>',
+ check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/></svg>',
+ question:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.8.3-.9 1-.9 1.7"/><circle cx="12" cy="17" r=".5" fill="currentColor"/></svg>',
+ camera:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+ doc:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h9l4 4v16H6z"/><path d="M9 11h7M9 15h7"/></svg>',
+ home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6h-6v6H4z"/></svg>',
+ clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>',
+ book:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4z"/><path d="M20 4h-7a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h7z"/></svg>',
+ gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>'
+};
+
+/* ================= shared copy (plain language, real demo content) ================= */
+const COPY = {
+ headline:{
+  plainsight:"Check it before you pay.",
+  harbor:"Not sure about a link or a store? Let's check it together.",
+  nightwatch:"Run a background check on anything you're about to trust.",
+  pocket:"Is it safe to buy?"
+ },
+ sub:"Paste a link, a message, or a photo. ScamShield checks public records, complaints, and official warnings, then gives you a plain answer with sources — before you pay, click, or reply.",
+ worry:["Is this store or website real?","Will my order actually arrive?","Is this payment or checkout safe?","Is this product fake or a copy?"],
+ stages:[
+  ["Read what you sent","Transcribes your screenshot or message, word for word.","done","0:04"],
+  ["Quick tell-tale check","Known scam signs snap to an instant answer when they're decisive.","done","0:11"],
+  ["Check the public records","Registries, regulator warnings, complaint boards, press.","done","1:42"],
+  ["Deep dive — your call","Payment processors, seller history, community reports.","wait","—"],
+  ["Wrap-up & report","Everything above, consolidated with sources and dates.","wait","—"]
+ ],
+ nowline:"Stage 3 finished: the sender's web address matches the postal service's published warning, and no business registration exists. Stage 4 is waiting for your decision below.",
+ gate:{
+  title:"Your call: dig deeper?",
+  body:"The basics already point to a scam pattern. A deeper stage checks the payment processor and complaint boards. It takes 1–5 minutes.",
+  gauge:"Our gauge says more digging may not change the answer — wrapping up now is a reasonable choice.",
+  yes:"Yes, dig deeper", no:"No, wrap up now", custom:"Look at something specific",
+  customPh:"For example: focus on whether the checkout page is real"
+ },
+ verdict:{
+  word:"Scam pattern match",
+  sent:"This “USPS redelivery fee” message matches a known scam pattern. Do not pay, and do not click its link.",
+  against:[
+   ["Sender's web address was registered 12 days ago","whois · Dec 5"],
+   ["No business registration found in any state registry","State registries · Dec 17"],
+   ["Matches the postal service's published warning verbatim","USPS.gov · Nov 2026"],
+   ["34 delivery-fee complaints in the last 90 days","BBB · Dec 16"]
+  ],
+  for:[
+   ["The linked page uses HTTPS (padlock present)","Live fetch · Dec 17"],
+   ["Checkout runs on a real, known payment processor","Live fetch · Dec 17"]
+  ],
+  fair:"Favorable findings are reported with the same weight as adverse ones. A padlock and a real processor alone do not make a site safe — scammers use both.",
+  next:["Save the report","Start a new check","Report this scam"],
+  ledger:"Read the full evidence ledger (.md)"
+ },
+ inds:[
+  {label:"What we found", value:"Scam pattern", term:"verdict", kind:"scale3", active:0,
+   explain:"The overall reading of the evidence: scam pattern, mixed signals, or looks legitimate. It is a snapshot of evidence, not a certificate."},
+  {label:"How sure we are", value:"High · 86%", term:"confidence", kind:"bar", pct:86,
+   explain:"How strongly the evidence supports the verdict. High means independent sources agree; low means we are guessing and say so."},
+  {label:"Is more digging worth it?", value:"Evidence is settled", term:"ripeness", kind:"scale3", active:2, tone:"accent",
+   explain:"Whether another research stage would likely change the answer. Settled means more digging probably won't; 'could help' means it might."}
+ ],
+ honest:"Demo mode: this walkthrough uses a canned USPS-email example with honestly-labeled sample data. With a live key, the same flow checks real sources. ScamShield is research assistance, not legal or financial advice.",
+ recent:[["Scam pattern","USPS “redelivery fee” email","bad"],["Looks legit","Local bakery pre-order page","good"],["Mixed signals","Instagram ad: Jordans 80% off","warn"]]
+};
+
+/* ================= mockup renderers ================= */
+function header(){
+ return `<div class="m-header"><a class="logo" href="#">${IC.shield}ScamShield</a>
+ <nav class="m-nav" aria-label="Main"><a class="on" href="#">Check</a><a href="#">Learn</a><a href="#">About</a></nav>
+ <span class="mode-chip">Demo</span></div>`;
+}
+function tabbar(){
+ return `<nav class="tabbar" aria-label="App"><a class="on" href="#">${IC.shield}Check</a><a href="#">${IC.clock}History</a><a href="#">${IC.book}Learn</a><a href="#">${IC.gear}Settings</a></nav>`;
+}
+function foot(){
+ return `<footer class="m-foot"><div class="wrap">ScamShield · research assistance, not legal or financial advice. Verdicts are evidence snapshots, not certificates of safety. · <a href="#">How we check</a> · <a href="#">Accessibility</a></div></footer>`;
+}
+function indicators(){
+ return `<div class="inds">` + COPY.inds.map(d=>{
+  let meter = "";
+  if(d.kind==="bar") meter = `<div class="meter" role="img" aria-label="${d.value}"><i style="width:${d.pct}%"></i></div>`;
+  else {
+    const cls = i => d.active!==i ? "" : (d.tone==="accent" ? "on a" : i===0 ? "on" : i===1 ? "on w" : "on g");
+    meter = `<div class="scale" role="img" aria-label="${d.value}"><i class="${cls(0)}"></i><i class="${cls(1)}"></i><i class="${cls(2)}"></i></div>`;
+  }
+  return `<div class="ind"><div class="il">${d.label}</div><div class="iv">${d.value}</div><div class="term">${d.term}</div>${meter}
+   <details><summary>What does this mean?</summary><p>${d.explain}</p></details></div>`;
+ }).join("") + `</div>`;
+}
+function evrows(list, icon){
+ return list.map(([t,s])=>`<div class="evrow">${icon}<span>${t}</span><span class="src">${s}</span></div>`).join("");
+}
+function screenHome(){
+ const steps = `<ol class="steps">
+  <li><div><b>You show us what worries you</b><span>A link, a message, a listing, or a photo of it.</span></div></li>
+  <li><div><b>We check the public record</b><span>Registries, regulator warnings, complaints, press — with sources and dates.</span></div></li>
+  <li><div><b>You get a plain answer, and you stay in charge</b><span>Three separate readings: what we found, how sure we are, and whether more digging would help. You approve each deeper stage.</span></div></li></ol>`;
+ const hero = `<section><h1 class="m-title">${COPY.headline[state.dir]}</h1><p class="m-sub">${COPY.sub}</p>
+  <div class="teaser"><span class="fake-input">Paste a link or message…</span><button class="btn">Check it</button></div>
+  <div class="chips"><span class="chip">Stores &amp; websites</span><span class="chip">Emails &amp; texts</span><span class="chip">Ads &amp; listings</span><span class="chip">Recalls</span></div></section>`;
+ const how = `<section><h2 class="sec">How a check works</h2>${steps}</section>`;
+ const body = state.device==="desktop"
+  ? `<div class="home-grid"><div>${hero}</div><div class="panel">${how}<div class="honest">${COPY.honest}</div></div></div>`
+  : `${hero}${how}<div class="honest">${COPY.honest}</div>`;
+ return header()+`<main class="wrap">${body}</main>`+foot()+tabbar();
+}
+function screenCheck(){
+ return header()+`<main class="wrap">
+ <h1 class="m-title" style="font-size:1.5em">Start a check</h1>
+ <p class="m-sub">Nothing leaves your browser until you press “Check it”.</p>
+ <div class="panel" style="margin-top:1em">
+   <label class="f" for="mk-text">Link, message, or description</label>
+   <textarea id="mk-text" placeholder="Example: is dealznike-outlet.shop legit? I saw their ad on Instagram — Jordans 80% off."></textarea>
+   <div class="row">
+     <button class="filebtn">${IC.camera} Add a photo or screenshot</button>
+     <span class="hint" style="margin:0">Up to 5 images, downscaled in your browser.</span>
+   </div>
+   <div class="row"><div style="flex:1;min-width:12em">
+     <label class="f" for="mk-worry">What worries you most?</label>
+     <select id="mk-worry">${COPY.worry.map(w=>`<option>${w}</option>`).join("")}</select>
+   </div></div>
+   <div class="row"><button class="btn big">Check it</button></div>
+   <p class="hint">Checks run in stages and you approve each deeper one. Most first answers arrive in under a minute.</p>
+ </div>
+ <h2 class="sec">Recent checks</h2>
+ <ul class="recentlist">${COPY.recent.map(([st,subj,cls])=>`<li><span class="st ${cls}">${st}</span><span>${subj}</span></li>`).join("")}</ul>
+ </main>`+foot()+tabbar();
+}
+function screenProgress(){
+ const track = COPY.stages.map(([t,d,st,tm],i)=>`<li class="${st}">
+   <span class="tdot ${st}">${st==="done"?"✓":st==="active"?"●":i+1}</span>
+   <div><b>${t}</b><span class="tm">${tm}</span> <span style="color:var(--muted);font-size:.85em">${d}</span></div></li>`).join("");
+ const g = COPY.gate;
+ return header()+`<main class="wrap">
+ <div class="casebar"><span class="case-id">case SS-2417</span><span class="live pause"><i></i>Paused — your call · stage 4 of 5</span><span class="sr-note">Updates are announced to screen readers</span></div>
+ <div class="panel"><ol class="track" aria-live="polite">${track}</ol>
+   <p class="nowline">${COPY.nowline}</p></div>
+ <div class="gate" role="region" aria-label="Your decision">
+   <h2>${g.title}</h2><p>${g.body}</p>
+   <div class="btns"><button class="btn">${g.yes}</button><button class="btn ghost">${g.no}</button></div>
+   <label class="f" for="mk-redirect" style="margin-top:.8em">${g.custom}</label>
+   <textarea id="mk-redirect" placeholder="${g.customPh}"></textarea>
+   <div class="btns"><button class="btn soft">Send this direction</button></div>
+   <p class="gauge">${g.gauge}</p>
+ </div>
+ <h2 class="sec">Evidence so far</h2>
+ <div class="panel">${evrows(COPY.verdict.against.slice(0,3), IC.alert)}</div>
+ </main>`+foot()+tabbar();
+}
+function screenVerdict(){
+ const v = COPY.verdict;
+ const left = `<div class="verdict" role="status">${IC.alert.replace('<svg','<svg class="vicon"')}
+   <div><div class="vword">${v.word}</div><p class="vsent">${v.sent}</p></div></div>${indicators()}`;
+ const right = `<div class="evcols">
+   <div class="evcol against"><h3>${IC.alert} What counts against it</h3>${evrows(v.against, IC.alert)}</div>
+   <div class="evcol for"><h3>${IC.check} What counts for it</h3>${evrows(v.for, IC.check)}
+     <p class="fairnote">${v.fair}</p></div></div>
+   <div class="nextrow"><button class="btn">${IC.doc} ${v.next[0]}</button><button class="btn ghost">${v.next[1]}</button><button class="btn ghost">${v.next[2]}</button></div>
+   <p class="hint"><a href="#">${v.ledger}</a> · every finding keeps its source and date.</p>`;
+ const zone = state.dir==="nightwatch" && state.device==="desktop"
+   ? `<div class="verdict-zone"><div class="verdict-left">${left}</div><div>${right}</div></div>`
+   : left+right;
+ return header()+`<main class="wrap">
+ <div class="casebar"><span class="case-id">case SS-2417</span><span class="chip">checked Dec 17 · 3 stages · 21 sources</span></div>
+ ${zone}
+ <div class="honest">${COPY.honest}</div>
+ </main>`+foot()+tabbar();
+}
+const RENDER = {home:screenHome, check:screenCheck, progress:screenProgress, verdict:screenVerdict};
+
+/* ================= preview ================= */
+function tokens(){
+ const d = TOKENS[state.dir];
+ const t = {...d[state.theme]};
+ if(state.hc && d.hc && d.hc[state.theme]) Object.assign(t, d.hc[state.theme]);
+ return t;
+}
+function renderPreview(){
+ const t = tokens();
+ const px = TEXTS.find(x=>x.id===state.text).px;
+ const vars = `--bg:${t.bg};--card:${t.card};--ink:${t.ink};--muted:${t.muted};--line:${t.line};--accent:${t.accent};--accent-ink:${t.accentInk};--accent-soft:${t.accentSoft};--good:${t.good};--good-soft:${t.goodSoft};--warn:${t.warn};--warn-soft:${t.warnSoft};--bad:${t.bad};--bad-soft:${t.badSoft};--btn-ink:${state.theme==="light"?"#ffffff":t.bg};`;
+ const host = document.getElementById("framehost");
+ host.className = state.device==="phone" ? "frame-phone" : "frame-desktop";
+ host.innerHTML = `<div class="scroll" style="font-size:${px}px"><div class="mock" data-dir="${state.dir}" data-device="${state.device}" data-contrast="${state.hc?"high":"std"}" data-motion="${state.motion?"on":"off"}" style="${vars}">${RENDER[state.screen]()}</div></div>`;
+ host.firstElementChild.scrollTop = 0;
+ const d = DIRS.find(x=>x.id===state.dir), s = SCREENS.find(x=>x.id===state.screen);
+ document.getElementById("nowline").innerHTML = `Previewing <b>${d.name}</b> · <b>${s.name}</b> · ${state.device} · ${state.theme} · ${TEXTS.find(x=>x.id===state.text).name.toLowerCase()} text${state.hc?" · high contrast":""}`;
+ document.getElementById("dirnotes-body").innerHTML = `<p><b>${d.name}.</b> ${TOKENS[state.dir].personality}</p><p>${TOKENS[state.dir].layout}</p><p>${TOKENS[state.dir].note}</p>`;
+}
+
+/* ================= prompt ================= */
+function updatePrompt(){
+ const d = TOKENS[state.dir], dn = DIRS.find(x=>x.id===state.dir).name;
+ const L = d.light, D = d.dark;
+ const parts = [];
+ parts.push(`Implement the “${dn}” UI direction for ScamShield (repo rayrite/cvx-001-scamshield-mvp, branch feature/ui-redesign-accessibility), redesigning the existing surfaces in place and mapping every value onto the udl.json token system so /theme keeps working in light and dark.`);
+ parts.push(`Personality: ${d.personality}`);
+ parts.push(`Palette — light: bg ${L.bg}, card ${L.card}, ink ${L.ink}, secondary ${L.muted}, rule ${L.line}, accent ${L.accent}, safe ${L.good}, caution ${L.warn}, risk ${L.bad}; dark: bg ${D.bg}, card ${D.card}, ink ${D.ink}, accent ${D.accent}.`);
+ parts.push(`Type: ${d.type}. Layout: ${d.layout}`);
+ parts.push(`Apply it across four screens: Home (opens with the check input, not a marketing hero), Start a check (labeled intake: link/message textarea, photo attach, worry select, one primary CTA), While it works (plain-language stage tracker in an aria-live region plus a “your call” gate card with yes / wrap up / redirect), and The verdict (verdict hero plus three separate indicator cards — what we found / how sure we are / is more digging worth it — keeping the original terms verdict, confidence, ripeness as secondary labels).`);
+ parts.push(`Keep the standing mandates: verdict, confidence and ripeness remain three independent indicators everywhere; favorable evidence is reported with the same weight as adverse; demo mode stays honestly labeled.`);
+ parts.push(`Accessibility floor: visible labels on all inputs, aria-live stage updates, ≥44px touch targets, 3px visible focus rings, ≥4.5:1 contrast including secondary text, status encoded as shape+word+color, skip link and landmarks, prefers-reduced-motion honored, 16px type floor scalable to 21px.`);
+ const nd = [];
+ if(state.dir!==DEFAULTS.dir) nd.push(`direction ${dn}`);
+ if(state.screen!==DEFAULTS.screen) nd.push(`start from the “${SCREENS.find(s=>s.id===state.screen).name}” screen`);
+ if(state.device!==DEFAULTS.device) nd.push(`${state.device} frame first`);
+ if(state.theme!==DEFAULTS.theme) nd.push(`${state.theme} theme as the default view`);
+ if(state.text!==DEFAULTS.text) nd.push(`${TEXTS.find(t=>t.id===state.text).name.toLowerCase()} text as the default reading size`);
+ if(state.hc!==DEFAULTS.hc) nd.push(state.hc?"high-contrast variant on":"high-contrast variant off");
+ if(state.motion!==DEFAULTS.motion) nd.push(state.motion?"calm motion on":"motion fully off");
+ if(nd.length) parts.push(`View it as: ${nd.join(", ")}.`);
+ document.getElementById("prompt").textContent = parts.join("\n\n");
+}
+function updateAll(){ renderPreview(); updatePrompt(); }
+
+/* ================= controls ================= */
+function seg(host, items, get, set){
+ const el = document.getElementById(host);
+ el.innerHTML = items.map(i=>`<button data-id="${i.id}" aria-pressed="${get()===i.id}">${i.name}</button>`).join("");
+ el.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{ set(b.dataset.id); sync(); updateAll(); }));
+}
+function sync(){
+ document.querySelectorAll("#screens button,#devices button,#themes button,#texts button").forEach(b=>{
+   const group = b.parentElement.id;
+   const cur = group==="screens"?state.screen:group==="devices"?state.device:group==="themes"?state.theme:state.text;
+   b.setAttribute("aria-pressed", String(b.dataset.id===cur));
+ });
+ document.querySelectorAll(".dcard").forEach(c=>c.setAttribute("aria-pressed", String(c.dataset.id===state.dir)));
+ document.getElementById("hc").setAttribute("aria-checked", String(state.hc));
+ document.getElementById("motion").setAttribute("aria-checked", String(state.motion));
+}
+function buildControls(){
+ document.getElementById("presets").innerHTML = PRESETS.map((p,i)=>`<button class="preset" data-i="${i}">${p.name}</button>`).join("");
+ document.querySelectorAll(".preset").forEach(b=>b.addEventListener("click",()=>{ Object.assign(state, PRESETS[+b.dataset.i].s); sync(); updateAll(); }));
+ document.getElementById("dcards").innerHTML = DIRS.map(d=>{
+   const t = TOKENS[d.id].light;
+   return `<button class="dcard" data-id="${d.id}" aria-pressed="false"><span class="nm">${d.name}<span class="dots"><i style="background:${t.bg};border:1px solid #555"></i><i style="background:${t.accent}"></i><i style="background:${t.bad}"></i><i style="background:${t.good}"></i></span></span><span class="ds">${d.tag}</span></button>`;
+ }).join("");
+ document.querySelectorAll(".dcard").forEach(c=>c.addEventListener("click",()=>{ state.dir=c.dataset.id; sync(); updateAll(); }));
+ seg("screens", SCREENS, ()=>state.screen, v=>state.screen=v);
+ seg("devices", [{id:"phone",name:"Phone"},{id:"desktop",name:"Desktop"}], ()=>state.device, v=>state.device=v);
+ seg("themes", [{id:"light",name:"Light"},{id:"dark",name:"Dark"}], ()=>state.theme, v=>state.theme=v);
+ seg("texts", TEXTS, ()=>state.text, v=>state.text=v);
+ document.getElementById("hc").addEventListener("click",()=>{ state.hc=!state.hc; sync(); updateAll(); });
+ document.getElementById("motion").addEventListener("click",()=>{ state.motion=!state.motion; sync(); updateAll(); });
+ document.getElementById("copy").addEventListener("click", async ()=>{
+   const txt = document.getElementById("prompt").textContent;
+   const msg = document.getElementById("copymsg");
+   try { await navigator.clipboard.writeText(txt); }
+   catch { const ta=document.createElement("textarea"); ta.value=txt; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+   msg.classList.add("show"); setTimeout(()=>msg.classList.remove("show"),1600);
+ });
+}
+buildControls(); sync(); updateAll();
+</script>
+</body>
+</html>

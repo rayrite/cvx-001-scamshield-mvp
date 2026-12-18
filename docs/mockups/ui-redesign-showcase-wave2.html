@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScamShield UI Redesign — Wave 2 Showcase</title>
+<style>
+/* ================= showcase shell ================= */
+*{box-sizing:border-box}
+:root{--sh-bg:#FAFAF8;--sh-ink:#141414;--sh-muted:#5C5C58;--sh-line:#E2E1DC;--sh-accent:#141414}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--sh-bg);color:var(--sh-ink);font:16px/1.6 system-ui,"Segoe UI",Roboto,sans-serif}
+a{color:inherit}
+.shell-top{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--sh-bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--sh-line)}
+.shell-top .in{max-width:1180px;margin:0 auto;padding:12px 22px;display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}
+.shell-top h1{font-size:1rem;margin:0;font-weight:800;letter-spacing:-.01em}
+.shell-top nav{display:flex;gap:2px;margin-left:auto;flex-wrap:wrap}
+.shell-top nav a{font-size:.84rem;color:var(--sh-muted);text-decoration:none;padding:5px 10px;border-radius:999px}
+.shell-top nav a:hover{background:#EEEDE8;color:var(--sh-ink)}
+.shell-top .meta{font-size:.75rem;color:var(--sh-muted);font-family:ui-monospace,"Cascadia Mono",Consolas,monospace}
+.cover{max-width:1180px;margin:0 auto;padding:64px 22px 40px}
+.cover .kicker{font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--sh-muted);font-weight:700}
+.cover h2{font-size:clamp(2rem,4.6vw,3.3rem);line-height:1.08;margin:.35em 0 .4em;letter-spacing:-.02em;max-width:16em;font-weight:800}
+.cover p.lede{font-size:1.12rem;color:var(--sh-muted);max-width:44em;margin:0}
+.cover .wave{margin-top:26px;display:flex;gap:10px;flex-wrap:wrap}
+.cover .wave a{font-size:.85rem;border:1px solid var(--sh-line);background:#fff;border-radius:999px;padding:7px 14px;text-decoration:none}
+.cover .wave a:hover{border-color:var(--sh-ink)}
+main.bands{border-top:1px solid var(--sh-line)}
+
+/* ================= band (one per direction) ================= */
+.band{padding:56px 0 64px;border-bottom:1px solid var(--sh-line);background:var(--bg);color:var(--ink)}
+.band .in{max-width:1180px;margin:0 auto;padding:0 22px}
+.band .num{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:.78rem;color:var(--muted)}
+.band h3{font-family:var(--f-display);font-size:clamp(1.7rem,3.4vw,2.5rem);margin:.15em 0 .2em;letter-spacing:-.015em;line-height:1.1}
+.band .thesis{font-size:1.06rem;max-width:46em;color:var(--ink)}
+.band .thesis b{font-weight:700}
+.facts{display:flex;gap:22px;flex-wrap:wrap;margin:20px 0 26px}
+.facts .f{min-width:180px;flex:1 1 200px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.facts .f h4{margin:0 0 6px;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.facts .f p{margin:0;font-size:.86rem}
+.sw{display:flex;gap:6px;flex-wrap:wrap}
+.sw i{width:26px;height:26px;border-radius:7px;border:1px solid var(--line);display:block}
+.frames{display:flex;gap:26px;flex-wrap:wrap;justify-content:center;margin:8px 0 26px}
+.phonewrap{display:flex;flex-direction:column;gap:8px;align-items:center}
+.phonewrap .cap{font-size:.75rem;color:var(--muted);font-family:ui-monospace,"Cascadia Mono",Consolas,monospace}
+.phone{width:352px;height:712px;border:9px solid #232326;border-radius:40px;overflow:hidden;background:#000;box-shadow:0 18px 50px rgba(0,0,0,.28)}
+.phone .scr{height:100%;overflow-y:auto;background:var(--pb-bg);color:var(--pb-ink);font-family:var(--f-body);font-size:16px;line-height:1.5;scrollbar-width:thin}
+.phone .scr *{box-sizing:border-box}
+.phone .scr[data-tone="dark"]{--pb-line:var(--dk-line);--pb-muted:var(--dk-muted);--pb-card:var(--dk-card)}
+.principles{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.principles .p{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:.88rem}
+.principles .p b{display:block;margin-bottom:3px;font-size:.92rem}
+.principles .p.risk{border-left:4px solid var(--cau,#9A6700)}
+.principles .p.a11y{border-left:4px solid var(--go,#0F7B43)}
+
+/* ================= shared mock components (scoped .scr) ================= */
+.scr .pad{padding:18px 16px 30px}
+.scr h1.mk,.scr h2.mk{font-family:var(--f-display);margin:0;line-height:1.15}
+.scr p.mk{margin:0}
+.scr .top{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--pb-line,var(--line));background:var(--pb-card,var(--card));position:sticky;top:0;z-index:5}
+.scr .top .nm{font-weight:800;font-size:1rem}
+.scr .top .rt{margin-left:auto;font-size:.74rem;color:var(--pb-muted,var(--muted));font-family:ui-monospace,"Cascadia Mono",Consolas,monospace}
+.scr .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:none;cursor:pointer;font:inherit;font-weight:700;min-height:48px;padding:10px 20px;border-radius:var(--btn-rad,10px);background:var(--pb-btn,#15191B);color:var(--pb-btn-ink,#fff)}
+.scr .btn.ghost{background:transparent;color:var(--pb-ink);border:1.5px solid var(--pb-line,var(--line));font-weight:600}
+.scr .btn.wide{width:100%}
+.scr .lbl{display:block;font-weight:700;font-size:.86rem;margin:0 0 6px}
+.scr textarea.mk,.scr select.mk{width:100%;font:inherit;color:inherit;background:var(--pb-card,var(--card));border:1.5px solid var(--pb-line,var(--line));border-radius:10px;padding:10px 12px}
+.scr textarea.mk{min-height:96px;resize:none}
+.scr .chips{display:flex;gap:8px;flex-wrap:wrap}
+.scr .chips span{border:1.5px solid var(--pb-line,var(--line));border-radius:999px;padding:6px 12px;font-size:.82rem;color:var(--pb-muted,var(--muted))}
+.scr .inds{display:grid;gap:10px}
+.scr .ind{background:var(--pb-card,var(--card));border:1px solid var(--pb-line,var(--line));border-radius:10px;padding:10px 12px}
+.scr .ind .l{font-size:.76rem;font-weight:700;color:var(--pb-muted,var(--muted))}
+.scr .ind .v{font-weight:800;font-size:1rem;margin-top:2px}
+.scr .ind .t{font-size:.7rem;color:var(--pb-muted,var(--muted));font-family:ui-monospace,"Cascadia Mono",Consolas,monospace}
+
+/* ================= 01 CROSSWALK ================= */
+.band[data-dir="crosswalk"]{
+  --bg:#F4F5F1;--card:#FFFFFF;--ink:#15191B;--muted:#4C5350;--line:#CBD1CA;
+  --go:#0E7A3E;--go-soft:#E1F2E6;--cau:#9A5B00;--cau-soft:#FBEFD8;--stop:#BE261D;--stop-soft:#FBE7E4;
+  --f-display:"Franklin Gothic Medium","Arial Narrow","Segoe UI",sans-serif;
+  --f-body:"Franklin Gothic Medium","Segoe UI",sans-serif;
+  --pb-bg:#F4F5F1;--pb-ink:#15191B;--pb-card:#FFFFFF;--pb-line:#CBD1CA;--pb-muted:#4C5350;--pb-btn:#15191B;--pb-btn-ink:#fff;
+  --dk-line:#363D37;--dk-muted:#B7BEB7;--dk-card:#1B1F1C}
+.band[data-dir="crosswalk"] h3{letter-spacing:0}
+.signal{border-radius:18px;padding:22px 18px;text-align:center;background:var(--stop-soft);border:2px solid var(--stop)}
+.signal .disc{width:96px;height:96px;margin:0 auto;border-radius:50%;background:var(--stop);display:grid;place-items:center;box-shadow:0 0 0 8px color-mix(in srgb,var(--stop) 22%,transparent)}
+.signal .disc svg{width:52px;height:52px;color:#fff}
+.signal .word{font-family:var(--f-display);font-size:2rem;font-weight:700;letter-spacing:.06em;color:var(--stop);margin-top:12px}
+.signal .sent{font-size:1rem;margin-top:6px;color:var(--pb-ink)}
+.scr .sig-inds .ind{border-left:6px solid var(--stop)}
+.scr .sig-inds .ind:nth-child(2){border-left-color:var(--cau)}
+.scr .sig-inds .ind:nth-child(3){border-left-color:var(--go)}
+.band[data-dir="crosswalk"] .phone .scr[data-tone="dark"]{--pb-bg:#111412;--pb-ink:#F1F4F0;--pb-btn:#F1F4F0;--pb-btn-ink:#111412;
+  --stop:#F09086;--stop-soft:#331B17;--cau:#E8BE6F;--go:#79D69C}
+.scr .cross-big{font-family:var(--f-display);font-size:1.7rem;line-height:1.12;margin:6px 0 10px}
+.scr .cross-hint{font-size:.84rem;color:var(--pb-muted,var(--muted));margin-top:10px}
+
+/* ================= 02 FACT CHECK ================= */
+.band[data-dir="factcheck"]{
+  --bg:#F6F5F1;--card:#FFFDF9;--ink:#191A1C;--muted:#55565A;--line:#D8D5CC;
+  --rate:#B02318;--rate-soft:#F9E9E6;--go:#0F6B3A;--cau:#8A5300;--link:#1A56A0;
+  --f-display:Constantia,Georgia,"Times New Roman",serif;
+  --f-body:Constantia,Georgia,"Times New Roman",serif;
+  --pb-bg:#F6F5F1;--pb-ink:#191A1C;--pb-card:#FFFDF9;--pb-line:#D8D5CC;--pb-muted:#55565A;--pb-btn:#191A1C;--pb-btn-ink:#FFFDF9;--btn-rad:4px;
+  --dk-line:#33353A;--dk-muted:#B0AFAB;--dk-card:#1C1E22}
+.band[data-dir="factcheck"] .phone .scr[data-tone="dark"]{--pb-bg:#131417;--pb-ink:#EDEBE6;--pb-btn:#EDEBE6;--pb-btn-ink:#131417;
+  --rate:#FF7A6C;--rate-soft:#33201C;--link:#8FB6F2}
+.rating{border:1px solid var(--pb-line,var(--line));background:var(--pb-card,var(--card));border-radius:6px;padding:14px}
+.rating .kw{font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:var(--rate);font-family:system-ui,"Segoe UI",sans-serif}
+.rating .meter{display:flex;gap:4px;margin:10px 0 8px}
+.rating .meter i{flex:1;height:10px;border-radius:2px;background:var(--pb-line,var(--line))}
+.rating .meter i.on{background:var(--rate)}
+.rating .rword{font-family:var(--f-display);font-size:1.5rem;font-weight:700;color:var(--rate)}
+.scr .fc-head{font-family:var(--f-display);font-size:1.45rem;line-height:1.2;margin:14px 0 6px;font-weight:700}
+.scr .fc-byline{font-style:italic;font-size:.84rem;color:var(--pb-muted,var(--muted));border-bottom:1px solid var(--pb-line,var(--line));padding-bottom:10px}
+.scr .fc-body{font-size:.98rem;margin-top:12px}
+.scr .fc-body p{margin:0 0 10px}
+.scr .fc-body sup{color:var(--link);font-weight:700}
+.scr .fc-srcs{margin-top:6px;border-top:1px solid var(--pb-line,var(--line));padding-top:10px}
+.scr .fc-srcs div{display:flex;gap:8px;font-size:.8rem;color:var(--pb-muted,var(--muted));padding:3px 0}
+.scr .fc-srcs b{color:var(--link);font-family:ui-monospace,Consolas,monospace}
+.scr .desk-entry{border-left:3px solid var(--pb-line,var(--line));padding:2px 0 2px 12px;margin:0 0 14px}
+.scr .desk-entry.now{border-left-color:var(--rate)}
+.scr .desk-entry .tm{font-family:ui-monospace,Consolas,monospace;font-size:.74rem;color:var(--pb-muted,var(--muted))}
+.scr .desk-entry b{display:block;font-family:var(--f-display);font-size:1rem;margin:2px 0}
+.scr .desk-entry p{font-size:.86rem;color:var(--pb-muted,var(--muted))}
+
+/* ================= 03 FRAUD DESK ================= */
+.band[data-dir="frauddesk"]{
+  --bg:#F4F7FA;--card:#FFFFFF;--ink:#1B2733;--muted:#5A6B7C;--line:#DBE3EC;
+  --accent:#0B5FA5;--accent-soft:#E7F0F9;--crit:#B3261E;--crit-soft:#FBE9E7;--warn:#9A6700;--warn-soft:#FBF1DA;--go:#0F7B43;--go-soft:#E2F3E8;--cau:#9A6700;
+  --f-display:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+  --f-body:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --pb-bg:#F4F7FA;--pb-ink:#1B2733;--pb-card:#FFFFFF;--pb-line:#DBE3EC;--pb-muted:#5A6B7C;--pb-btn:#0B5FA5;--pb-btn-ink:#fff;--btn-rad:10px;
+  --dk-line:#253442;--dk-muted:#9DAEBF;--dk-card:#16202B}
+.band[data-dir="frauddesk"] .phone .scr[data-tone="dark"]{--pb-bg:#0E141A;--pb-ink:#E6EDF4;--pb-btn:#6FB3F2;--pb-btn-ink:#0E141A;
+  --crit:#F09186;--crit-soft:#331B18;--warn:#E7C06C;--warn-soft:#2C2412;--go:#6FD8A0;--go-soft:#12291C;--accent:#6FB3F2;--accent-soft:#12263A}
+.fd-banner{background:var(--crit-soft);border:1px solid var(--crit);border-left:8px solid var(--crit);border-radius:10px;padding:12px 14px;display:flex;gap:10px;align-items:flex-start}
+.fd-banner svg{width:22px;height:22px;color:var(--crit);flex:none;margin-top:2px}
+.fd-banner b{color:var(--crit);font-size:1.02rem}
+.fd-banner p{font-size:.88rem;margin-top:2px;color:var(--pb-ink)}
+.fd-row{background:var(--pb-card,var(--card));border:1px solid var(--pb-line,var(--line));border-radius:10px;padding:10px 12px;display:flex;gap:10px;font-size:.88rem;font-variant-numeric:tabular-nums}
+.fd-row .k{color:var(--pb-muted,var(--muted));min-width:74px}
+.fd-row + .fd-row{margin-top:8px}
+.fd-actions{display:grid;gap:8px;margin-top:14px}
+.fd-list .item{display:flex;gap:10px;align-items:center;background:var(--pb-card,var(--card));border:1px solid var(--pb-line,var(--line));border-left:6px solid var(--crit);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.fd-list .item.warn{border-left-color:var(--warn)}
+.fd-list .item.ok{border-left-color:var(--go)}
+.fd-list .item b{font-size:.92rem;display:block}
+.fd-list .item span{font-size:.78rem;color:var(--pb-muted,var(--muted))}
+.fd-list .item .st{margin-left:auto;font-size:.72rem;font-weight:700;border-radius:999px;padding:4px 10px;background:var(--crit-soft);color:var(--crit);white-space:nowrap}
+.fd-list .item.warn .st{background:var(--warn-soft);color:var(--warn)}
+.fd-list .item.ok .st{background:var(--go-soft);color:var(--go)}
+
+/* ================= 04 CASE FILE ================= */
+.band[data-dir="casefile"]{
+  --bg:#EDE4CD;--card:#F7F0DE;--ink:#2B2417;--muted:#6E6450;--line:#CFC2A0;
+  --stamp:#A3271E;--stamp2:#23508C;--go:#2F6B3A;--cau:#8A5300;--cau-soft:#F0E4C8;
+  --f-display:"Trebuchet MS","Segoe UI",sans-serif;
+  --f-body:"Trebuchet MS","Segoe UI",sans-serif;
+  --f-mono:"Courier New",ui-monospace,monospace;
+  --pb-bg:#EDE4CD;--pb-ink:#2B2417;--pb-card:#F7F0DE;--pb-line:#CFC2A0;--pb-muted:#6E6450;--pb-btn:#2B2417;--pb-btn-ink:#F7F0DE;--btn-rad:4px;
+  --dk-line:#3E372A;--dk-muted:#B4A98D;--dk-card:#201B10}
+.band[data-dir="casefile"] .phone .scr{background:
+  repeating-linear-gradient(0deg,transparent 0 27px,color-mix(in srgb,var(--pb-line) 35%,transparent) 27px 28px),var(--pb-bg)}
+.band[data-dir="casefile"] .phone .scr[data-tone="dark"]{--pb-bg:#161309;--pb-ink:#EFE7D0;--pb-btn:#EFE7D0;--pb-btn-ink:#161309;
+  --stamp:#E0705F;--stamp2:#8FB4E4;--cau:#E5BE6C;--cau-soft:#2C2412}
+.stamp{display:inline-block;border:3px double var(--stamp);color:var(--stamp);font-family:var(--f-mono);font-weight:700;
+  letter-spacing:.08em;padding:8px 16px;transform:rotate(-3deg);border-radius:4px;font-size:1.05rem;background:color-mix(in srgb,var(--stamp) 6%,transparent)}
+.stamp.blue{border-color:var(--stamp2);color:var(--stamp2);transform:rotate(2deg)}
+.stamp.amber{border-color:var(--cau);color:var(--cau);transform:rotate(-2deg)}
+.cf-card{background:var(--pb-card,var(--card));border:1px solid var(--pb-line,var(--line));border-radius:3px;padding:14px;position:relative;box-shadow:2px 3px 0 color-mix(in srgb,var(--pb-line) 70%,transparent)}
+.cf-card .clip{position:absolute;top:-9px;left:22px;width:26px;height:14px;border:2px solid var(--pb-muted,var(--muted));border-bottom:none;border-radius:8px 8px 0 0}
+.cf-type{font-family:var(--f-mono);font-size:.82rem;line-height:1.7}
+.cf-type .k{color:var(--pb-muted,var(--muted))}
+.cf-quote{font-family:var(--f-mono);font-size:.8rem;border-left:3px solid var(--pb-line,var(--line));padding-left:10px;color:var(--pb-muted,var(--muted));margin:8px 0}
+
+/* ================= closing ================= */
+.closing{max-width:1180px;margin:0 auto;padding:56px 22px 80px}
+.closing h3{font-size:1.7rem;margin:0 0 6px;letter-spacing:-.015em}
+.closing p.lede{color:var(--sh-muted);max-width:52em}
+table.mx{width:100%;border-collapse:collapse;margin:22px 0 26px;font-size:.88rem}
+table.mx th,table.mx td{border:1px solid var(--sh-line);padding:9px 12px;text-align:left;vertical-align:top}
+table.mx th{background:#F1F0EB;font-size:.8rem;letter-spacing:.04em}
+table.mx td:first-child{font-weight:700;white-space:nowrap}
+.reco{border:1px solid var(--sh-line);border-left:6px solid #141414;border-radius:10px;background:#fff;padding:16px 18px;font-size:.95rem;max-width:60em}
+.reco b{display:block;margin-bottom:4px}
+footer.sh{border-top:1px solid var(--sh-line);padding:20px 22px 40px;color:var(--sh-muted);font-size:.8rem}
+footer.sh .in{max-width:1180px;margin:0 auto}
+</style>
+</head>
+<body>
+
+<div class="shell-top"><div class="in">
+  <h1>ScamShield · UI Redesign Showcase</h1>
+  <nav aria-label="Directions">
+    <a href="#crosswalk">01 Crosswalk</a><a href="#factcheck">02 The Fact Check</a>
+    <a href="#frauddesk">03 Fraud Desk</a><a href="#casefile">04 Case File</a><a href="#compare">Compare</a>
+  </nav>
+  <span class="meta">wave 2 · 2026-12-17 · feature/ui-redesign-accessibility</span>
+</div></div>
+
+<header class="cover">
+  <div class="kicker">Wave two · four new directions</div>
+  <h2>Same evidence engine. Four new ways to say “don’t pay.”</h2>
+  <p class="lede">Wave one explored tone — civic, calm, console, companion. Wave two explores
+  <b>where the design language comes from</b>: a traffic signal you learned at age six, a fact-checker’s
+  rating meter, your bank’s fraud alert, and a detective’s dossier. Each band below is a complete
+  direction with light and dark screens, tokens, principles, and an honest trade-off.</p>
+  <div class="wave">
+    <a href="ui-redesign-playground.html">Wave 1: interactive playground (4 directions)</a>
+    <a href="UI-REDESIGN-DIRECTIONS-2026-12-17.md">Audit &amp; principles doc</a>
+  </div>
+</header>
+
+<main class="bands">
+
+<!-- ============ 01 CROSSWALK ============ -->
+<section class="band" data-dir="crosswalk" id="crosswalk">
+  <div class="in">
+    <div class="num">DIRECTION 01</div>
+    <h3>Crosswalk</h3>
+    <p class="thesis"><b>The verdict is a traffic signal.</b> Everyone already knows what a raised hand
+    means. Crosswalk borrows pedestrian-signal semantics: one huge signal head, one sentence in plain
+    words, two enormous buttons. Everything else — evidence, indicators, settings — lives one tap
+    behind “See the reasons”. Built first for cognitive accessibility: low literacy, high stress,
+    one hand, thirty seconds.</p>
+    <div class="facts">
+      <div class="f"><h4>Palette</h4><div class="sw">
+        <i style="background:#F4F5F1" title="paper"></i><i style="background:#15191B" title="signal black"></i>
+        <i style="background:#BE261D" title="stop"></i><i style="background:#9A5B00" title="caution"></i>
+        <i style="background:#0E7A3E" title="go"></i></div></div>
+      <div class="f"><h4>Type</h4><p>Franklin Gothic Medium — American signage stock — at 18–21 px body. Signal words set like signs; everything else sentence case.</p></div>
+      <div class="f"><h4>Verdict moment</h4><p>A 96 px signal disc wearing road-sign geometry: stop octagon, caution triangle, or go circle. Shape + word + color, always together.</p></div>
+    </div>
+    <div class="frames">
+      <div class="phonewrap"><div class="phone"><div class="scr" data-tone="light"><div class="pad">
+        <div class="top" style="margin:-18px -16px 16px"><span class="nm">ScamShield</span><span class="rt">case SS-2417</span></div>
+        <div class="signal">
+          <div class="disc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M8.2 3.5h7.6l4.7 4.7v7.6l-4.7 4.7H8.2l-4.7-4.7V8.2z"/></svg></div>
+          <div class="word">DON’T PAY</div>
+          <p class="sent">This “USPS redelivery fee” message is a known scam pattern. The link steals card numbers.</p>
+        </div>
+        <div style="display:grid;gap:10px;margin-top:14px">
+          <button class="btn wide">See the reasons</button>
+          <button class="btn ghost wide">Check something else</button>
+        </div>
+        <div class="inds sig-inds" style="margin-top:16px">
+          <div class="ind"><div class="l">What we found</div><div class="v">Scam pattern</div><div class="t">verdict</div></div>
+          <div class="ind"><div class="l">How sure we are</div><div class="v">High · 86%</div><div class="t">confidence</div></div>
+          <div class="ind"><div class="l">Is more digging worth it?</div><div class="v">Evidence is settled</div><div class="t">ripeness</div></div>
+        </div>
+        <p class="cross-hint">Research assistance, not legal or financial advice. Demo data shown honestly.</p>
+      </div></div></div><span class="cap">light · the verdict</span></div>
+      <div class="phonewrap"><div class="phone"><div class="scr" data-tone="dark"><div class="pad">
+        <div class="top" style="margin:-18px -16px 16px"><span class="nm">ScamShield</span><span class="rt">demo</span></div>
+        <h1 class="mk cross-big">What’s worrying you?</h1>
+        <p class="mk" style="color:var(--pb-muted);font-size:.92rem">Paste it below. Nothing leaves your phone until you tap Check it.</p>
+        <div style="margin-top:14px">
+          <label class="lbl" for="cw1">Link, message, or description</label>
+          <textarea class="mk" id="cw1" placeholder="Example: a text saying I owe a $2.99 USPS delivery fee…"></textarea>
+        </div>
+        <div class="chips" style="margin-top:12px"><span>A store</span><span>An email</span><span>An ad</span><span>A product</span></div>
+        <div style="margin-top:16px"><button class="btn wide">Check it</button></div>
+        <div class="chips" style="margin-top:18px"><span>Recent: USPS fee — don’t pay</span><span>Recent: bakery — looks fine</span></div>
+      </div></div></div><span class="cap">dark · start a check</span></div>
+    </div>
+    <div class="principles">
+      <div class="p"><b>One idea per screen</b>The signal, the sentence, the next step. No card grids, no nav bar on phone — recents are chips, not a menu.</div>
+      <div class="p"><b>Signal words are the only caps</b>DON’T PAY / PROCEED WITH CARE / NO SCAM SIGNS FOUND. Learned signage, not decoration.</div>
+      <div class="p a11y"><b>Cognitive-accessibility flagship</b>48 px minimum targets, 18 px floor type, reading order = visual order, and the whole answer fits one screen at extra-large size.</div>
+      <div class="p risk"><b>Trade-off</b>Deliberately austere: power users must tap once for evidence, and the signage voice can feel blunt next to a warm brand. Pairs well with Harbor’s copy.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 02 FACT CHECK ============ -->
+<section class="band" data-dir="factcheck" id="factcheck">
+  <div class="in">
+    <div class="num">DIRECTION 02</div>
+    <h3>The Fact Check</h3>
+    <p class="thesis"><b>A scam check is a fact check, so it should read like one.</b> The verdict arrives
+    as a rating on a five-position meter with a plain ruling label, followed by “our ruling” in
+    newspaper prose with numbered inline citations and a source list. Trust is earned by showing the
+    work the way a newsroom does — including what counts <i>for</i> the subject, in the same column.</p>
+    <div class="facts">
+      <div class="f"><h4>Palette</h4><div class="sw">
+        <i style="background:#F6F5F1" title="newsprint"></i><i style="background:#191A1C" title="ink"></i>
+        <i style="background:#B02318" title="rating red"></i><i style="background:#1A56A0" title="citation blue"></i>
+        <i style="background:#0F6B3A" title="clear green"></i></div></div>
+      <div class="f"><h4>Type</h4><p>Constantia — a serif designed for screens — for headline and body; italic bylines; monospace only for source numbers and timestamps.</p></div>
+      <div class="f"><h4>Verdict moment</h4><p>The rating meter: five ticks, needle position, one ruling word. Confidence and ripeness sit in a “How we rate” box, never merged into the rating.</p></div>
+    </div>
+    <div class="frames">
+      <div class="phonewrap"><div class="phone"><div class="scr" data-tone="light"><div class="pad">
+        <div class="top" style="margin:-18px -16px 16px"><span class="nm" style="font-family:var(--f-display)">ScamShield</span><span class="rt">Dec 17 · 21 sources</span></div>
+        <div class="rating">
+          <div class="kw">Our rating</div>
+          <div class="meter" role="img" aria-label="Rating: scam pattern, position 1 of 5"><i class="on"></i><i></i><i></i><i></i><i></i></div>
+          <div class="rword">Scam pattern</div>
+        </div>
+        <h1 class="fc-head">“USPS redelivery fee” message is a known scam that steals card numbers</h1>
+        <p class="fc-byline">Researched by ScamShield · Dec 17, 2026 · 3 stages, 21 sources</p>
+        <div class="fc-body">
+          <p>The message’s link leads to a site registered twelve days ago<sup>1</sup> with no business
+          registration in any state registry<sup>2</sup>. Its wording matches the postal service’s
+          published warning almost verbatim<sup>3</sup>.</p>
+          <p>In fairness: the page does use HTTPS and a real payment processor<sup>4</sup>. Scammers
+          routinely use both; neither makes the site safe.</p>
+        </div>
+        <div class="fc-srcs">
+          <div><b>1</b><span>whois record · Dec 5, 2026</span></div>
+          <div><b>2</b><span>State business registries · Dec 17, 2026</span></div>
+          <div><b>3</b><span>USPS consumer warning · Nov 2026</span></div>
+          <div><b>4</b><span>Live fetch of checkout page · Dec 17, 2026</span></div>
+        </div>
+      </div></div></div><span class="cap">light · the ruling</span></div>
+      <div class="phonewrap"><div class="phone"><div class="scr" data-tone="dark"><div class="pad">
+        <div class="top" style="margin:-18px -16px 16px"><span class="nm" style="font-family:var(--f-display)">The desk</span><span class="rt">live</span></div>
+        <h1 class="mk" style="font-size:1.3rem;font-family:var(--f-display)">Filing as we verify</h1>
+        <p class="mk" style="font-size:.86rem;color:var(--pb-muted);margin:6px 0 14px">Nothing is published here until it has a source and a date.</p>
+        <div class="desk-entry now"><span class="tm">14:02 · stage 3 of 5</span><b>Records sweep filed</b><p>Registries and the postal service warning both match. 18 sources so far.</p></div>
+        <div class="desk-entry"><span class="tm">13:47 · stage 2</span><b>Tell-tale check filed</b><p>Fee amount and link shape match the known pattern; not decisive alone.</p></div>
+        <div class="desk-entry"><span class="tm">13:45 · stage 1</span><b>Message transcribed</b><p>Verbatim transcript kept, links defanged.</p></div>
+        <div style="border:1px solid var(--pb-line);border-radius:6px;padding:12px;margin-top:6px;background:var(--pb-card)">
+          <b style="font-family:var(--f-display);font-size:.98rem">Your call: file the deep dive?</b>
+          <p style="font-size:.84rem;color:var(--pb-muted);margin:4px 0 10px">Checks the payment processor and complaint boards. 1–5 minutes.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn">Yes, file it</button><button class="btn ghost">Publish now</button></div>
+        </div>
+      </div></div></div><span class="cap">dark · the live desk (gate)</span></div>
+    </div>
+    <div class="principles">
+      <div class="p"><b>Citations are the product</b>Every claim carries a number; the source list gives each a name and a date. The fairness mandate is a paragraph, not a footnote.</div>
+      <div class="p"><b>The gate is an editorial decision</b>“Your call: file the deep dive?” frames ripeness in the language of news judgment users already understand from corrections boxes.</div>
+      <div class="p a11y"><b>Serif at 17–20 px with 1.6 line-height</b>Screen-optimized Constantia; citation links underlined and blue in both themes; meter position announced with a text label.</div>
+      <div class="p risk"><b>Trade-off</b>Reads longer than it is — people in a hurry must scroll to the rating’s sentence. The rating box is therefore sticky on phone.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 03 FRAUD DESK ============ -->
+<section class="band" data-dir="frauddesk" id="frauddesk">
+  <div class="in">
+    <div class="num">DIRECTION 03</div>
+    <h3>Fraud Desk</h3>
+    <p class="thesis"><b>Borrow the pattern people already trust under pressure: their bank’s fraud
+    alert.</b> A severity banner names the threat, a case row states the facts in tabular figures,
+    and two resolve actions answer the question banks taught everyone — “was this you?” — recast as
+    “Don’t pay — block sender” / “It looks fine to me”. Zero new mental model to learn.</p>
+    <div class="facts">
+      <div class="f"><h4>Palette</h4><div class="sw">
+        <i style="background:#F4F7FA" title="bank paper"></i><i style="background:#0B5FA5" title="institutional blue"></i>
+        <i style="background:#B3261E" title="critical"></i><i style="background:#9A6700" title="watch"></i>
+        <i style="background:#0F7B43" title="resolved"></i></div></div>
+      <div class="f"><h4>Type</h4><p>Segoe UI Variable with tabular numerals for case rows — statement-like, quiet, familiar from every banking app on the phone.</p></div>
+      <div class="f"><h4>Verdict moment</h4><p>The alert itself: full-width critical banner + resolve actions. The history screen is an alert stack with severity bars and status pills.</div>
+    </div>
+    <div class="frames">
+      <div class="phonewrap"><div class="phone"><div class="scr" data-tone="light"><div class="pad">
+        <div class="top" style="margin:-18px -16px 16px"><span class="nm">Fraud Desk</span><span class="rt">case SS-2417</span></div>
+        <div class="fd-banner">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3L2 21h20z"/><path d="M12 10v5"/><circle cx="12" cy="18" r=".5" fill="currentColor"/></svg>
+          <div><b>Scam pattern detected</b><p>“USPS redelivery fee” message. Do not pay and do not open the link.</p></div>
+        </div>
+        <div style="margin-top:12px">
+          <div class="fd-row"><span class="k">Subject</span><span>USPS “redelivery fee” email</span></div>
+          <div class="fd-row"><span class="k">Checked</span><span>Dec 17, 2026 · 3 stages</span></div>
+          <div class="fd-row"><span class="k">Sources</span><span>21 · all dated</span></div>
+          <div class="fd-row"><span class="k">Confidence</span><span>High · 86%</span></div>
+          <div class="fd-row"><span class="k">More digging</span><span>Would not change the answer</span></div>
+        </div>
+        <div class="fd-actions">
+          <button class="btn wide">Don’t pay — block sender</button>
+          <button class="btn ghost wide">It looks fine to me</button>
+          <button class="btn ghost wide">Review the evidence</button>
+        </div>
+        <p style="font-size:.78rem;color:var(--pb-muted);margin-top:12px">“It looks fine to me” teaches the desk your context; it never overrides the evidence shown above.</p>
+      </div></div></div><span class="cap">light · the alert</span></div>
+      <div class="phonewrap"><div class="phone"><div class="scr" data-tone="dark"><div class="pad">
+        <div class="top" style="margin:-18px -16px 16px"><span class="nm">Fraud Desk</span><span class="rt">3 open</span></div>
+        <h1 class="mk" style="font-size:1.35rem">Your alerts</h1>
+        <p class="mk" style="font-size:.86rem;color:var(--pb-muted);margin:4px 0 14px">Newest first. Tap any alert to see its evidence and resolve it.</p>
+        <div class="fd-list">
+          <div class="item"><div><b>USPS “redelivery fee” email</b><span>Dec 17 · 21 sources</span></div><span class="st">Scam pattern</span></div>
+          <div class="item warn"><div><b>Instagram ad: Jordans 80% off</b><span>Dec 16 · 9 sources</span></div><span class="st">Mixed signals</span></div>
+          <div class="item ok"><div><b>Local bakery pre-order page</b><span>Dec 14 · 12 sources</span></div><span class="st">Looks legit</span></div>
+        </div>
+        <button class="btn wide" style="margin-top:6px">New check</button>
+        <div class="inds" style="margin-top:16px">
+          <div class="ind"><div class="l">This month</div><div class="v">4 checks · 1 loss avoided</div><div class="t">your history</div></div>
+        </div>
+      </div></div></div><span class="cap">dark · the alert stack</span></div>
+    </div>
+    <div class="principles">
+      <div class="p"><b>Resolve, don’t browse</b>Every screen ends in an action the way a bank alert does. “It looks fine to me” gives disagreement a door without muting the evidence.</div>
+      <div class="p"><b>Severity is a system, not a color</b>Left severity bars + status pills + words: critical / watch / resolved map to scam pattern / mixed signals / looks legit.</div>
+      <div class="p a11y"><b>Banking-app ergonomics</b>48 px action buttons full-width in the thumb zone, tabular figures for scannable rows, banner text duplicated in the page title for screen readers.</div>
+      <div class="p risk"><b>Trade-off</b>Institutional blue can read as “my bank’s app” and set expectations ScamShield can’t meet (it cannot block anything). Copy must say “we research; you decide”.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 04 CASE FILE ============ -->
+<section class="band" data-dir="casefile" id="casefile">
+  <div class="in">
+    <div class="num">DIRECTION 04</div>
+    <h3>Case File</h3>
+    <p class="thesis"><b>Lean into the investigation.</b> Manila paper, typed fields, clipped index
+    cards, and a rubber stamp for the verdict — the visual language of every detective story the user
+    has ever loved, pointed at real, dated evidence. The most shareable direction: a stamped case card
+    is a screenshot people send to group chats, which is exactly how scam warnings actually spread.</p>
+    <div class="facts">
+      <div class="f"><h4>Palette</h4><div class="sw">
+        <i style="background:#EDE4CD" title="manila"></i><i style="background:#2B2417" title="typewriter ink"></i>
+        <i style="background:#A3271E" title="stamp red"></i><i style="background:#23508C" title="stamp blue"></i>
+        <i style="background:#2F6B3A" title="stamp green"></i></div></div>
+      <div class="f"><h4>Type</h4><p>Trebuchet MS body for readability; Courier New for typed fields, quotes and stamps — the typewriter is an accent, never the body face.</p></div>
+      <div class="f"><h4>Verdict moment</h4><p>The stamp: double-ruled, slightly rotated, slammed across the case card. Amber stamp = awaiting your call; blue = documented.</p></div>
+    </div>
+    <div class="frames">
+      <div class="phonewrap"><div class="phone"><div class="scr" data-tone="light"><div class="pad">
+        <div class="top" style="margin:-18px -16px 16px;background:transparent;border-color:var(--pb-line)"><span class="nm">Case file</span><span class="rt">SS-2417</span></div>
+        <div class="cf-card">
+          <span class="clip" aria-hidden="true"></span>
+          <div class="cf-type">
+            <span class="k">CASE…:</span> SS-2417 · opened Dec 17<br>
+            <span class="k">SUBJECT…:</span> “USPS redelivery fee” email<br>
+            <span class="k">STAGES…:</span> 3 of 5 · 21 sources<br>
+            <span class="k">FINDING…:</span> matches known pattern
+          </div>
+          <div class="cf-quote">“…your package is on hold. pay $2.99 to release…” — transcript, defanged</div>
+          <div style="margin-top:10px"><span class="stamp">SCAM PATTERN · CONFIRMED</span></div>
+        </div>
+        <div class="inds" style="margin-top:14px">
+          <div class="ind"><div class="l">VERDICT (what we found)</div><div class="v" style="font-family:var(--f-mono)">Scam pattern</div></div>
+          <div class="ind"><div class="l">CONFIDENCE (how sure)</div><div class="v" style="font-family:var(--f-mono)">High · 86%</div></div>
+          <div class="ind"><div class="l">RIPENESS (more digging?)</div><div class="v" style="font-family:var(--f-mono)">Settled — would not change</div></div>
+        </div>
+        <div style="display:grid;gap:8px;margin-top:14px">
+          <button class="btn wide">Close the case — save report</button>
+          <button class="btn ghost wide">Reopen with a deep dive</button>
+        </div>
+      </div></div></div><span class="cap">light · the stamped case</span></div>
+      <div class="phonewrap"><div class="phone"><div class="scr" data-tone="dark"><div class="pad">
+        <div class="top" style="margin:-18px -16px 16px;background:transparent"><span class="nm">Field notes</span><span class="rt">stage 3 filed</span></div>
+        <div class="cf-card">
+          <span class="clip" aria-hidden="true"></span>
+          <div class="cf-type">
+            <span class="k">14:02</span> registries: no business record<br>
+            <span class="k">13:58</span> USPS warning: wording matches<br>
+            <span class="k">13:47</span> tell-tale: fee + link shape match
+          </div>
+          <div style="margin-top:10px"><span class="stamp amber">AWAITING YOUR CALL</span></div>
+        </div>
+        <p style="font-family:var(--f-mono);font-size:.84rem;margin:12px 2px 8px">The gauge says further stages may not pay. The file is yours:</p>
+        <div style="display:grid;gap:8px">
+          <button class="btn wide">File the deep dive</button>
+          <button class="btn ghost wide">Close the case now</button>
+        </div>
+        <div class="cf-card" style="margin-top:14px">
+          <div class="cf-quote">“34 delivery-fee complaints in 90 days.” — BBB, Dec 16</div>
+          <div class="cf-quote">“Domain registered 12 days ago.” — whois, Dec 5</div>
+        </div>
+      </div></div></div><span class="cap">dark · field notes (gate)</span></div>
+    </div>
+    <div class="principles">
+      <div class="p"><b>Evidence as artifacts</b>Quotes are clipped cards with source and date typed on them. Fairness mandate: favorable cards get clipped to the same file.</div>
+      <div class="p"><b>Stamps carry state</b>Red = confirmed pattern, amber = awaiting your call, blue = documented, green = no scam signs. Rotation is fixed per stamp so it never reads as noise.</div>
+      <div class="p a11y"><b>Flavor without the penalty</b>Body stays humanist sans at 17 px+; Courier appears only in short typed fields; ruled paper lines are low-contrast decoration behind content, never under text.</div>
+      <div class="p risk"><b>Trade-off</b>Theatrical. Wrong note for a user mid-panic who wants a bank, not a noir — which is exactly why Fraud Desk exists as its sibling.</div>
+    </div>
+  </div>
+</section>
+</main>
+
+<section class="closing" id="compare">
+  <h3>Choosing between them</h3>
+  <p class="lede">All four keep the mandates: three independent indicators (verdict / confidence /
+  ripeness) as separate labeled elements, fairness reporting, honest demo labeling, and the
+  accessibility floor from the audit. They differ in what the user brings with them.</p>
+  <table class="mx">
+    <tr><th></th><th>Crosswalk</th><th>The Fact Check</th><th>Fraud Desk</th><th>Case File</th></tr>
+    <tr><td>Borrows from</td><td>Traffic signals</td><td>Newsroom fact-checks</td><td>Banking fraud alerts</td><td>Detective dossiers</td></tr>
+    <tr><td>Learning cost</td><td>None — learned at age six</td><td>Low — rating + article</td><td>None — already known</td><td>Low — genre is familiar</td></tr>
+    <tr><td>Strongest for</td><td>Stress, low literacy, cognitive access</td><td>Skeptics who want the work shown</td><td>Acting fast on a live threat</td><td>Sharing &amp; brand memory</td></tr>
+    <tr><td>Weakest for</td><td>Power users (one extra tap)</td><td>Speed (reading, not glancing)</td><td>Expectation it can “block”</td><td>Tone-deaf in a real panic</td></tr>
+    <tr><td>Verdict moment</td><td>96 px signal disc</td><td>Five-tick rating meter</td><td>Critical banner + resolve</td><td>Rubber stamp</td></tr>
+  </table>
+  <div class="reco"><b>Recommendation</b>
+    Ship <b style="display:inline">Crosswalk</b> as the consumer default (fastest comprehension, strongest
+    accessibility story) with <b style="display:inline">Fraud Desk</b>’s resolve-actions pattern for the
+    gate and history, and keep <b style="display:inline">The Fact Check</b> as the evidence view behind
+    “See the reasons”. Case File makes the best marketing and share surface. Whichever blend you pick,
+    all four map onto the existing <code>udl.json</code> token system, so <code>/theme</code> and the
+    embedded wikis inherit it for free.
+  </div>
+</section>
+
+<footer class="sh"><div class="in">
+  Wave 2 showcase · 2026-12-17 · branch <code>feature/ui-redesign-accessibility</code> @ 81c1124 ·
+  mockups only, no product code changed · wave 1 directions and the full audit live in
+  <code>ui-redesign-playground.html</code> and <code>UI-REDESIGN-DIRECTIONS-2026-12-17.md</code>.
+</div></footer>
+
+</body>
+</html>

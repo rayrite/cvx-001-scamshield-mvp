@@ -4,6 +4,10 @@
 body{margin:0;font:16px/1.6 var(--font-body,system-ui);background:var(--bg);color:var(--ink)}
 .wrap{max-width:980px;margin:0 auto;padding:0 20px}
 a{color:var(--accent-ink)}
+/* ink drawn ON the accent (buttons, badges); accent_ink is the link colour, never this */
+:root{--on-accent:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-mode="light"]){--on-accent:#121212}}
+:root[data-mode="dark"]{--on-accent:#121212}
 
 /* sticky site header (rendered by app.js into #sitenav) */
 header.site{position:sticky;top:0;z-index:50;border-bottom:1px solid var(--line);
@@ -35,7 +39,7 @@ label.file{display:inline-flex;gap:8px;align-items:center;border:1px dashed var(
 label.file:hover{border-color:var(--accent);color:var(--accent-ink)}
 label.file input{display:none}
 button{font:inherit;cursor:pointer;border-radius:10px}
-.btn{background:var(--accent);color:#fff;border:none;padding:11px 22px;font-weight:600}
+.btn{background:var(--accent);color:var(--on-accent);border:none;padding:11px 22px;font-weight:600}
 .btn:disabled{opacity:.55;cursor:wait}
 .btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line);font-weight:400}
 .btn.small{padding:7px 13px;font-size:.88rem}

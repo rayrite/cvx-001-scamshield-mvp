@@ -20,6 +20,8 @@ import secrets
 from pathlib import Path
 from typing import Any
 
+import report_sections
+
 DATA_DIR = Path(os.getenv("DATA_DIR", Path(__file__).parent / "data"))
 JOBS_DIR = DATA_DIR / "jobs"
 REPORTS_DIR = DATA_DIR / "reports"
@@ -87,11 +89,13 @@ def list_jobs(limit: int = 25) -> list[dict]:
     for p in sorted(JOBS_DIR.glob("j_*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[:limit]:
         try:
             j = json.loads(p.read_text(encoding="utf-8"))
+            history = j.get("verdict_history") or []
             out.append({
                 "id": j["id"], "created": j["created"], "status": j["status"],
                 "stage": j["stage"], "stage_number": j["stage_number"],
                 "subject": (j["input"]["text"] or "")[:90],
                 "demo": j.get("demo", False),
+                "indicators": history[-1].get("indicators") if history else None,
             })
         except (json.JSONDecodeError, KeyError):
             continue
@@ -142,9 +146,41 @@ def write_report_file(job: dict) -> None:
     (REPORTS_DIR / f"{job['id']}.md").write_text("\n".join(lines), encoding="utf-8")
 
 
+def is_final_entry(entry: dict) -> bool:
+    """Whether a verdict_history entry is the final report's: the server-set
+    `indicators.final`, not the model-written label (fallback for entries without
+    indicators, from before indicators existed)."""
+    ind = entry.get("indicators")
+    if isinstance(ind, dict) and "final" in ind:
+        return bool(ind["final"])
+    return entry.get("label") == "final"
+
+
 def public_view(job: dict) -> dict:
     """What the API returns — the full job minus raw image payloads."""
     out = {k: v for k, v in job.items() if k != "input"}
     out["input"] = {k: v for k, v in job["input"].items() if k != "images"}
     out["input"]["image_count"] = job["input"].get("image_count", 0)
+    history = job.get("verdict_history") or []
+    out["indicators"] = history[-1].get("indicators") if history else None
+    # The last non-final entry: what the open gate (or the report's provisional
+    # verdict) was based on, still readable once the job is done.
+    gate_entries = [v for v in history if not is_final_entry(v)]
+    out["gate_indicators"] = gate_entries[-1].get("indicators") if gate_entries else None
+    out["sections"] = report_sections.split(_final_report(job)) if job.get("status") == "done" else None
+    # At a gate: the closing stage's findings, split the same way, so the UI can show
+    # plain "what stands out so far" items instead of raw stage text.
+    log = job.get("stage_log") or []
+    out["gate_sections"] = (report_sections.split(log[-1].get("content", ""))
+                            if job.get("status") == "awaiting_gate" and log else None)
     return out
+
+
+def _final_report(job: dict) -> str:
+    """The markdown of a finished check. The consolidate stage keeps the real
+    report in ``job["report"]`` (its stage-log entry is only a placeholder);
+    the last stage-log entry is the fallback for a job without one."""
+    if job.get("report"):
+        return job["report"]
+    log = job.get("stage_log") or []
+    return log[-1].get("content", "") if log else ""

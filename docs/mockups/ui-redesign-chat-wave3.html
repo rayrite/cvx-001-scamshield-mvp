@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScamShield — Wave 3: Chat-first redesign playground</title>
+<style>
+/* ============ Playground chrome (dark) ============ */
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:#0f1115;color:#e6e8ec;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:grid;grid-template-columns:320px 1fr;grid-template-rows:100vh;overflow:hidden}
+.pg-side{border-right:1px solid #232733;overflow:auto;padding:18px 16px 40px;background:#12151b}
+.pg-side h1{font-size:16px;margin:0 0 2px}
+.pg-side .sub{color:#8b93a3;font-size:12.5px;margin:0 0 14px}
+.pg-side h2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8b93a3;margin:18px 0 8px;font-weight:600}
+.presets{display:flex;flex-wrap:wrap;gap:6px}
+.presets button,.seg button{background:#1b1f28;color:#d5d9e0;border:1px solid #2a2f3b;border-radius:8px;padding:6px 10px;font:inherit;font-size:12.5px;cursor:pointer}
+.presets button:hover,.seg button:hover{border-color:#4b5366}
+.presets button.on{background:#2b3a5c;border-color:#5b7bd5;color:#fff}
+.cards{display:grid;gap:6px}
+.card-opt{display:block;text-align:left;width:100%;background:#1b1f28;border:1px solid #2a2f3b;border-radius:10px;padding:9px 11px;color:#d5d9e0;font:inherit;cursor:pointer}
+.card-opt b{display:block;font-size:13px;color:#fff}
+.card-opt span{font-size:12px;color:#8b93a3}
+.card-opt.on{border-color:#5b7bd5;background:#1d2740}
+.seg{display:flex;flex-wrap:wrap;gap:4px}
+.seg button.on{background:#2b3a5c;border-color:#5b7bd5;color:#fff}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:7px 0;font-size:13px}
+.row label{color:#c3c8d2}
+.swatches{display:flex;gap:6px}
+.swatches button{width:28px;height:28px;border-radius:50%;border:2px solid transparent;cursor:pointer}
+.swatches button.on{border-color:#fff;box-shadow:0 0 0 2px #5b7bd5}
+input[type=checkbox]{width:16px;height:16px;accent-color:#5b7bd5}
+.notes{background:#161a22;border:1px solid #232733;border-radius:10px;padding:10px 12px;font-size:12.5px;color:#b9c0cc}
+.notes b{color:#fff}
+.notes ul{margin:6px 0 0;padding-left:18px}
+.pg-main{display:grid;grid-template-rows:auto 1fr auto;min-width:0;min-height:0}
+.pg-bar{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid #232733;flex-wrap:wrap}
+.pg-bar .lbl{color:#8b93a3;font-size:12px}
+.pg-bar select{background:#1b1f28;color:#e6e8ec;border:1px solid #2a2f3b;border-radius:8px;padding:6px 8px;font:inherit;font-size:12.5px}
+.pg-stage{overflow:auto;display:flex;justify-content:center;align-items:flex-start;padding:18px;background:radial-gradient(circle at 50% 0,#1a1f2b,#0f1115 70%)}
+.frame-wrap{transform-origin:top center}
+.frame{border-radius:14px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.55),0 0 0 1px #2a2f3b;position:relative}
+.frame.phone{border-radius:38px;box-shadow:0 20px 60px rgba(0,0,0,.55),0 0 0 10px #050608,0 0 0 11px #2a2f3b}
+.pg-prompt{border-top:1px solid #232733;background:#12151b;padding:10px 16px 12px;max-height:30vh;display:grid;grid-template-rows:auto 1fr;min-height:0}
+.pg-prompt .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.pg-prompt .hd span{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8b93a3;font-weight:600}
+#copyBtn{background:#5b7bd5;color:#fff;border:0;border-radius:8px;padding:7px 14px;font:inherit;font-weight:600;cursor:pointer}
+#prompt{margin:0;overflow:auto;font:12.5px/1.55 ui-monospace,"Cascadia Mono",Consolas,monospace;color:#cfd5df;white-space:pre-wrap}
+
+/* ============ The mocked app ============ */
+.app{--fs:16px;font-size:var(--fs);line-height:1.55;font-family:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;color:var(--text);background:var(--bg);height:100%;width:100%;display:grid;position:relative;overflow:hidden;--g:1}
+.app *{box-sizing:border-box}
+.app.serif .disp{font-family:Georgia,"Iowan Old Style","Times New Roman",serif;font-weight:500;letter-spacing:-.01em}
+.app .disp{font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;font-weight:650;letter-spacing:-.015em}
+.app .mono{font-family:"Cascadia Mono",Consolas,ui-monospace,monospace;font-size:.78em;letter-spacing:0}
+.app button{font:inherit;color:inherit}
+.app :focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:8px}
+.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ico{width:1.15em;height:1.15em;flex:none;display:inline-block;vertical-align:-.2em}
+
+/* sidebar */
+.sb{background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;font-size:.9375em}
+.sb-top{display:flex;align-items:center;justify-content:space-between;padding:14px 14px 8px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:1.05em}
+.brand .mark{width:30px;height:30px;border-radius:9px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center}
+.icon-btn{width:40px;height:40px;border-radius:10px;border:0;background:transparent;display:grid;place-items:center;cursor:pointer;color:var(--muted)}
+.icon-btn:hover{background:var(--hover);color:var(--text)}
+.new-btn{margin:4px 12px 8px;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-weight:600}
+.new-btn:hover{border-color:var(--accent)}
+.new-btn kbd{margin-left:auto;font:.72em/1 "Cascadia Mono",Consolas,monospace;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:3px 5px}
+.sb-sec{padding:6px 8px}
+.sb-h{font-size:.78em;font-weight:650;color:var(--muted);padding:10px 10px 4px;letter-spacing:.02em}
+.sb-item{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:6px 10px;border:0;background:transparent;border-radius:10px;text-align:left;cursor:pointer;color:var(--text)}
+.sb-item:hover{background:var(--hover)}
+.sb-item.on{background:var(--sel);font-weight:600}
+.sb-item .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb-item .ico{color:var(--muted)}
+.sb-scroll{flex:1;overflow:auto;min-height:0}
+.sb-foot{border-top:1px solid var(--line);padding:8px}
+.me{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px}
+.av{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:.85em;background:var(--surface2);border:1px solid var(--line)}
+.dot-s{width:1.15em;height:1.15em;flex:none}
+
+/* main */
+.main{display:grid;grid-template-rows:auto 1fr auto;grid-template-columns:minmax(0,1fr);min-width:0;min-height:0;background:var(--bg)}
+.top{display:flex;align-items:center;gap:8px;padding:10px 16px;min-height:58px;border-bottom:1px solid transparent}
+.top.lined{border-bottom-color:var(--line)}
+.top .ttl{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.top .sp{flex:1}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:.8em;font-weight:600;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--muted);white-space:nowrap}
+.badge i{width:8px;height:8px;border-radius:50%;background:var(--warn)}
+.ghost{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-size:.9em;font-weight:600}
+.ghost:hover{border-color:var(--accent)}
+.ghost.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-text)}
+.thread{overflow:auto;min-height:0;scroll-behavior:auto}
+.col{max-width:var(--colw,760px);margin:0 auto;padding:calc(20px*var(--g)) 24px calc(28px*var(--g))}
+
+/* messages */
+.msg{margin:calc(22px*var(--g)) 0;display:flex;gap:14px}
+.msg.user{justify-content:flex-end}
+.u-bub{max-width:78%;background:var(--bubble);border-radius:20px 20px 6px 20px;padding:calc(10px*var(--g)) 16px}
+.attach{display:flex;align-items:center;gap:10px;margin-bottom:8px;padding:8px 10px 8px 8px;border-radius:12px;background:var(--surface);border:1px solid var(--line);font-size:.88em;width:max-content;max-width:100%}
+.attach .thumb{width:44px;height:44px;border-radius:8px;background:linear-gradient(135deg,#e1306c,#f77737 55%,#fcaf45);display:grid;place-items:center;color:#fff;font-weight:800;font-size:.7em}
+.attach .thumb.sms{background:linear-gradient(135deg,#34c759,#1f8f3f)}
+.attach small{display:block;color:var(--muted);font-size:.85em}
+.a-av{width:32px;height:32px;border-radius:10px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;flex:none;margin-top:2px}
+.a-body{flex:1;min-width:0}
+.a-name{font-weight:650;font-size:.9em;margin-bottom:4px;display:flex;align-items:center;gap:8px}
+.a-name .mono{color:var(--muted);font-weight:400}
+.app.bubbles .a-body>.a-text{background:var(--surface);border:1px solid var(--line);border-radius:6px 20px 20px 20px;padding:12px 16px}
+.app.bubbles .u-bub{background:var(--accent);color:var(--accent-ink)}
+.app.bubbles .u-bub .attach{color:var(--text)}
+.a-text p{margin:0 0 .7em}
+.a-text p:last-child{margin-bottom:0}
+.a-text ul,.a-text ol{margin:.3em 0 .8em;padding-left:1.3em}
+.a-text li{margin:.25em 0}
+.cite{display:inline-grid;place-items:center;min-width:1.45em;height:1.45em;padding:0 .3em;margin-left:2px;font-size:.7em;font-weight:700;border-radius:6px;background:var(--surface2);border:1px solid var(--line);color:var(--accent-text);vertical-align:.15em;text-decoration:none}
+.acts{display:flex;gap:2px;margin-top:10px;flex-wrap:wrap}
+.acts .icon-btn{width:36px;height:36px}
+.acts .lab{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 10px;border-radius:10px;border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:.85em;font-weight:600}
+.acts .lab:hover{background:var(--hover);color:var(--text)}
+
+/* stage tracker */
+.tracker{border:1px solid var(--line);border-radius:16px;background:var(--surface);margin:12px 0;overflow:hidden}
+.tr-hd{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.tr-hd b{flex:1}
+.tr-hd .mono{color:var(--muted)}
+.now{padding:12px 16px;display:flex;gap:10px;align-items:flex-start;background:var(--accent-soft)}
+.now p{margin:0}
+.now small{color:var(--muted)}
+.steps{list-style:none;margin:0;padding:8px 8px 10px}
+.steps li{display:flex;align-items:center;gap:12px;padding:7px 8px;border-radius:10px}
+.steps li .st{margin-left:auto;font-size:.8em;font-weight:600;color:var(--muted)}
+.steps li.run{font-weight:600}
+.steps li.run .st{color:var(--accent-text)}
+.steps li.q{color:var(--muted)}
+.spin{animation:spin 1s linear infinite;transform-origin:center}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}.shimmer{animation:none!important}}
+.tr-min{display:flex;align-items:center;gap:10px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);margin:10px 0;font-size:.92em;cursor:pointer;width:100%;text-align:left}
+.tr-min .mono{color:var(--muted);margin-left:auto}
+
+/* gate */
+.gate{border:2px solid var(--accent);border-radius:18px;padding:16px 18px;margin:14px 0;background:var(--surface)}
+.gate h3{margin:0 0 4px;font-size:1.1em}
+.gate p{margin:0 0 12px;color:var(--muted)}
+.replies{display:flex;flex-wrap:wrap;gap:8px}
+.reply{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--surface);cursor:pointer;font-weight:600}
+.reply:hover{border-color:var(--accent)}
+.reply.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.reply small{font-weight:500;opacity:.85}
+
+/* verdict */
+.v-card{border-radius:20px;border:1px solid var(--line);background:var(--surface);overflow:hidden;margin:12px 0}
+.v-top{display:flex;gap:16px;align-items:center;padding:18px 20px;background:var(--vsoft);border-bottom:1px solid var(--line)}
+.v-top .gl{width:56px;height:56px;flex:none;color:var(--vc)}
+.v-top .k{font-size:.78em;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--vc)}
+.v-top h3{margin:0;font-size:1.65em;line-height:1.15}
+.v-top p{margin:4px 0 0}
+.v-banner{display:flex;gap:14px;align-items:center;padding:16px 20px;border-radius:16px;background:var(--vc);color:var(--vink);margin:12px 0}
+.v-banner .gl{width:44px;height:44px;flex:none;color:var(--vink);--gi:var(--vc)}
+.v-banner h3{margin:0;font-size:1.45em;line-height:1.15}
+.v-banner p{margin:2px 0 0;opacity:.95}
+.v-sent{margin:6px 0 12px}
+.v-sent h3{margin:0 0 4px;font-size:1.6em;line-height:1.2;display:flex;align-items:flex-start;gap:12px}
+.v-sent h3 .gl{width:1.35em;height:1.35em;flex:none;margin-top:-.05em;color:var(--vc)}
+.inds{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:14px 16px}
+.v-banner+.inds,.v-sent+.inds{padding:0;margin:0 0 12px}
+.ind{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--bg);min-width:0}
+.ind .lab{font-size:.8em;color:var(--muted);font-weight:600;display:flex;justify-content:space-between;gap:6px}
+.ind .val{font-weight:700;font-size:1.05em;margin:4px 0 6px;display:flex;align-items:center;gap:8px}
+.ind .val .gl{width:1.1em;height:1.1em;color:var(--vc)}
+.meter{display:flex;gap:4px}
+.meter i{flex:1;height:8px;border-radius:4px;background:var(--line)}
+.meter i.f{background:var(--text)}
+.scale-l{display:flex;justify-content:space-between;font-size:.72em;color:var(--muted);margin-top:3px}
+.rscale{display:flex;border:1.5px solid var(--line);border-radius:999px;overflow:hidden;font-size:.74em;font-weight:650}
+.rscale span{flex:1;text-align:center;padding:3px 0;color:var(--muted)}
+.rscale span+span{border-left:1px solid var(--line)}
+.rscale span.on{background:var(--accent);color:var(--accent-ink)}
+.basis{font-size:.85em;color:var(--muted);margin:8px 0 0}
+.sofar{font-size:.68em;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:2px 6px;border-radius:6px;border:1px dashed currentColor;color:var(--muted);white-space:nowrap}
+.traj{font-size:.78em;color:var(--muted);margin-top:6px;display:flex;gap:6px;align-items:center}
+.traj b{color:var(--text)}
+.why3{font-size:.85em;color:var(--muted);padding:0 16px 14px;margin:0}
+.v-banner~.why3,.v-sent~.why3{padding:0;margin:-4px 0 12px}
+.irow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ipill{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:.84em;white-space:nowrap}
+.ipill .k{color:var(--muted)}
+.ipill .gl,.ipill .ico{width:1.05em;height:1.05em}
+.mm{display:inline-flex;gap:2px}
+.mm i{width:9px;height:6px;border-radius:2px;background:var(--line)}
+.mm i.f{background:var(--text)}
+.mr{display:inline-flex;gap:2px}
+.mr i{width:6px;height:6px;border-radius:50%;border:1.5px solid var(--muted)}
+.mr i.f{background:var(--accent);border-color:var(--accent)}
+.tr-ind{padding:10px 16px 14px;border-top:1px solid var(--line)}
+.tr-ind .cap{font-size:.78em;font-weight:650;color:var(--muted);margin-bottom:6px}
+.gate-ind{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 0}
+.gate-ind .ind{background:var(--surface2)}
+.gate .rec{font-size:.72em;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:2px 7px;border-radius:6px;background:var(--accent-ink);color:var(--accent)}
+.gate .reply:not(.pri) .rec{background:var(--accent-soft);color:var(--accent-text)}
+.gate .why-rec{margin:0 0 10px;color:var(--text)}
+.vsw{display:inline-flex;padding:3px;border-radius:12px;background:var(--surface2);border:1px solid var(--line);gap:2px}
+.vsw button{display:inline-flex;align-items:center;gap:6px;min-height:36px;min-width:40px;justify-content:center;padding:0 10px;border:0;border-radius:9px;background:transparent;cursor:pointer;font-size:.84em;font-weight:600;color:var(--muted)}
+.vsw button[aria-checked="true"]{background:var(--surface);color:var(--text);box-shadow:0 0 0 1px var(--line),0 1px 3px rgba(0,0,0,.08)}
+.vsw button:hover{color:var(--text)}
+.vsw-sec{padding:6px 12px 10px}
+.vsw-sec .vsw{display:flex}
+.vsw-sec .vsw button{flex:1}
+.pin{display:flex;align-items:center;gap:10px;padding:8px 16px;border-bottom:1px solid var(--line);background:var(--bg)}
+.pin .irow{flex:1;min-width:0;flex-wrap:nowrap;overflow-x:auto}
+.pin .ipill{min-height:32px}
+.sb-item .t2{display:block;font-size:.76em;color:var(--muted);font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb-item .tw{flex:1;min-width:0}
+.sb-item .tw .t{display:block}
+.rechk{font-size:.7em;font-weight:700;padding:2px 7px;border-radius:999px;border:1px solid var(--accent);color:var(--accent-text);white-space:nowrap}
+.app.phone .gate-ind{grid-template-columns:1fr}
+.app.phone .pin{padding:6px 10px}
+.app.phone .pin .ipill{padding:0 9px;gap:5px}
+.ind details{font-size:.85em;color:var(--muted);margin-top:8px}
+.ind summary{cursor:pointer;color:var(--accent-text);font-weight:600;min-height:28px;display:flex;align-items:center}
+.inds.narrow{grid-template-columns:1fr}
+.ev{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.ev section{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--surface)}
+.ev h4{margin:0 0 6px;font-size:.95em;display:flex;align-items:center;gap:8px}
+.ev ul{margin:0;padding-left:1.15em}
+.ev li{margin:.35em 0}
+.ev.narrow{grid-template-columns:1fr}
+.todo{border-radius:14px;padding:12px 16px;margin:12px 0;background:var(--surface2);border:1px solid var(--line)}
+.todo h4{margin:0 0 6px}
+.todo ol{margin:0;padding-left:1.25em}
+.todo li{margin:.35em 0}
+.srcs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.src{display:inline-flex;align-items:center;gap:8px;min-height:34px;padding:0 12px 0 6px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:.82em;color:var(--text);text-decoration:none}
+.src b{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--surface2);font-size:.85em}
+.caveat{font-size:.85em;color:var(--muted);margin-top:10px}
+.follow{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.follow .reply{font-weight:500;min-height:40px}
+
+/* empty */
+.hero{min-height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px}
+.hero h1{font-size:2em;margin:0 0 6px;text-align:center;line-height:1.15}
+.hero .lead{color:var(--muted);margin:0 0 22px;text-align:center}
+.hero .composer-box{width:100%;max-width:var(--colw,760px)}
+.sugs{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;width:100%;max-width:var(--colw,760px);margin-top:16px}
+.sug{display:flex;gap:12px;align-items:flex-start;text-align:left;padding:14px;border-radius:16px;border:1px solid var(--line);background:var(--surface);cursor:pointer;min-height:44px}
+.sug:hover{border-color:var(--accent)}
+.sug .si{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-text);flex:none}
+.sug b{display:block}
+.sug .sd{display:block;font-size:.85em;color:var(--muted)}
+.privacy{font-size:.8em;color:var(--muted);margin-top:14px;text-align:center}
+
+/* composer */
+.cdock{padding:0 24px calc(14px*var(--g))}
+.composer-box{max-width:var(--colw,760px);margin:0 auto}
+.composer{border:1.5px solid var(--line);background:var(--surface);border-radius:24px;padding:10px 10px 8px 16px;box-shadow:var(--cshadow)}
+.composer:focus-within{border-color:var(--accent)}
+.app.boxy .composer{border-radius:12px}
+.composer textarea{width:100%;border:0;background:transparent;resize:none;font:inherit;color:var(--text);min-height:2.6em;outline:none;padding:4px 0}
+.composer textarea::placeholder{color:var(--muted)}
+.c-row{display:flex;align-items:center;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-size:.85em;font-weight:600;color:var(--text);white-space:nowrap}
+.chip:hover{border-color:var(--accent)}
+.send{margin-left:auto;width:44px;height:44px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;cursor:pointer}
+.send.stop{background:var(--text);color:var(--bg)}
+.c-label{display:block;font-weight:650;margin:0 0 6px 4px;font-size:.92em}
+.c-foot{text-align:center;font-size:.75em;color:var(--muted);margin-top:8px}
+
+/* report panel */
+.rp{border-left:1px solid var(--line);background:var(--side);display:grid;grid-template-rows:auto auto 1fr;grid-template-columns:minmax(0,1fr);min-height:0;font-size:.94em}
+.rp-hd{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.rp-hd b{flex:1}
+.tabs{display:flex;gap:4px;padding:8px 14px;border-bottom:1px solid var(--line)}
+.tab{min-height:36px;padding:0 12px;border-radius:9px;border:0;background:transparent;cursor:pointer;font-weight:600;color:var(--muted);font-size:.9em}
+.tab.on{background:var(--surface);color:var(--text);box-shadow:0 0 0 1px var(--line)}
+.rp-body{overflow:auto;padding:14px;min-height:0}
+.rp-body h4{margin:16px 0 6px;font-size:.88em;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.sk{height:12px;border-radius:6px;background:var(--line);margin:8px 0;position:relative;overflow:hidden}
+.shimmer{animation:sh 1.6s ease-in-out infinite}
+@keyframes sh{50%{opacity:.45}}
+.rp-empty{display:grid;place-items:center;text-align:center;color:var(--muted);height:100%;padding:20px}
+.rp-empty .big{width:56px;height:56px;border-radius:16px;background:var(--surface);border:1px dashed var(--line);display:grid;place-items:center;margin:0 auto 10px;color:var(--accent-text)}
+.mini-v{display:flex;gap:12px;align-items:center;padding:14px;border-radius:14px;background:var(--vsoft);border:1px solid var(--line)}
+.mini-v .gl{width:40px;height:40px;color:var(--vc);flex:none}
+.mini-v b{font-size:1.15em;display:block}
+.find{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.find:last-child{border-bottom:0}
+.find .gl{width:1.1em;height:1.1em;flex:none;margin-top:.2em}
+
+/* phone */
+.app.phone .col{padding:14px 16px 20px}
+.app.phone .cdock{padding:0 10px 12px}
+.app.phone .hero h1{font-size:1.6em}
+.app.phone .sugs{grid-template-columns:1fr}
+.app.phone .u-bub{max-width:88%}
+.app.phone .a-av{display:none}
+.app.phone .msg{gap:0}
+.app.phone .inds{grid-template-columns:1fr}
+.app.phone .ev{grid-template-columns:1fr}
+.app.phone .v-top h3{font-size:1.4em}
+.app.phone .top{padding:8px 8px;min-height:52px}
+.app.phone .status-bar{display:flex}
+.status-bar{display:none;justify-content:space-between;padding:12px 28px 2px;font-size:13px;font-weight:600}
+.sheet-btn{display:flex;width:100%;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:14px;border:1.5px solid var(--accent);background:var(--accent-soft);color:var(--accent-text);font-weight:700;cursor:pointer;margin-top:10px}
+.drawer-scrim{position:absolute;inset:0;background:rgba(0,0,0,.4);z-index:5}
+.drawer{position:absolute;left:0;top:0;bottom:0;width:84%;z-index:6;box-shadow:8px 0 30px rgba(0,0,0,.3)}
+
+/* guided / focus */
+.app.guided .reply{min-height:52px;font-size:1.02em}
+.app.guided .steps li{padding:10px 8px}
+</style>
+</head>
+<body>
+
+<aside class="pg-side" aria-label="Playground controls">
+  <h1>ScamShield · Wave 3 — Chat-first</h1>
+  <p class="sub">A ChatGPT / Claude-style conversation app. Every check is a chat; the verdict, gates and evidence arrive as rich messages.</p>
+
+  <h2>Presets</h2>
+  <div class="presets" id="presets"></div>
+
+  <h2>View (end user can switch)</h2>
+  <div class="cards" id="layouts"></div>
+
+  <h2>Message style</h2>
+  <div class="seg" id="msgStyle"></div>
+
+  <h2>Verdict moment</h2>
+  <div class="seg" id="verdictStyle"></div>
+
+  <h2>Confidence &amp; ripeness</h2>
+  <div class="seg" id="indStyle"></div>
+  <div class="row"><label for="live">Live “so far” levels while checking</label><input type="checkbox" id="live"></div>
+  <div class="row"><label for="pin">Pin the three under the header</label><input type="checkbox" id="pin"></div>
+  <div class="row"><label for="hist">Show levels in history</label><input type="checkbox" id="hist"></div>
+
+  <h2>Device &amp; theme</h2>
+  <div class="seg" id="device"></div>
+  <div class="seg" id="theme" style="margin-top:6px"></div>
+  <div class="row" style="margin-top:10px"><label>Accent</label><div class="swatches" id="accents"></div></div>
+
+  <h2>Reading comfort</h2>
+  <div class="seg" id="size"></div>
+  <div class="seg" id="density" style="margin-top:6px"></div>
+  <div class="row"><label for="hc">High contrast</label><input type="checkbox" id="hc"></div>
+  <div class="row"><label for="serif">Serif headlines</label><input type="checkbox" id="serif"></div>
+  <div class="row"><label for="boxy">Squarer composer</label><input type="checkbox" id="boxy"></div>
+
+  <h2>Why this layout</h2>
+  <div class="notes" id="notes"></div>
+</aside>
+
+<main class="pg-main">
+  <div class="pg-bar">
+    <span class="lbl">Moment</span>
+    <div class="seg" id="stage"></div>
+    <span class="lbl" style="margin-left:8px">Scenario</span>
+    <select id="scenario" aria-label="Scenario">
+      <option value="sneaker">Store ad — Jordans 80% off</option>
+      <option value="usps">Text message — USPS $1.99 fee</option>
+      <option value="etsy">Etsy seller — wool blanket</option>
+    </select>
+    <label class="lbl" id="drawerWrap" style="display:none;align-items:center;gap:6px"><input type="checkbox" id="drawer"> Drawer open</label>
+  </div>
+  <div class="pg-stage" id="pgStage"><div class="frame-wrap" id="frameWrap"><div class="frame" id="frame"></div></div></div>
+  <div class="pg-prompt">
+    <div class="hd"><span>Implementation prompt (live)</span><button id="copyBtn">Copy prompt</button></div>
+    <pre id="prompt"></pre>
+  </div>
+</main>
+
+<script>
+/* ================= Icons ================= */
+const P = {
+  shield:'<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z" fill="currentColor" opacity=".18"/><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8.8 12l2.2 2.2 4.2-4.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  plus:'<path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  edit:'<path d="M4 20h4L19 9l-4-4L4 16v4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+  search:'<circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  clip:'<path d="M20 11.5l-7.8 7.8a5 5 0 01-7-7L13 4.5a3.4 3.4 0 014.8 4.8l-7.7 7.7a1.7 1.7 0 01-2.4-2.4l7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  mic:'<rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  up:'<path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
+  stop:'<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/>',
+  chev:'<path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  right:'<path d="M10 7l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  copy:'<rect x="8" y="8" width="12" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2" fill="none" stroke="currentColor" stroke-width="2"/>',
+  share:'<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 13v5a2 2 0 002 2h10a2 2 0 002-2v-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  speak:'<path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  up2:'<path d="M7 11v9H4v-9h3zm0 0l4-7c1.5 0 2.5 1 2.2 2.6L12.6 10H18a2 2 0 012 2.3l-1.2 6A2 2 0 0116.8 20H7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+  book:'<path d="M4 5.5A2.5 2.5 0 016.5 3H20v15H6.5A2.5 2.5 0 004 20.5v-15zM4 20.5A2.5 2.5 0 006.5 23H20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" transform="translate(0 -1.5)"/>',
+  gear:'<circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  menu:'<path d="M4 7h16M4 12h16M4 17h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  focus:'<rect x="3" y="4" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.5 9h7M8.5 12h7M8.5 15h4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  panel:'<rect x="3" y="4" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14 4v16" stroke="currentColor" stroke-width="2"/>',
+  side:'<rect x="3" y="4" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 4v16" stroke="currentColor" stroke-width="2"/>',
+  store:'<path d="M4 9l1.5-5h13L20 9M4 9h16M4 9v11h16V9M9 20v-6h6v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+  msg:'<path d="M4 5h16v11H9l-5 4V5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+  recall:'<path d="M12 3l9 16H3l9-16z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v4M12 17v.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  bldg:'<path d="M4 21V5l8-2v18M12 8h8v13M2 21h20M7.5 8h1M7.5 12h1M7.5 16h1M15.5 12h1M15.5 16h1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  box:'<path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5v-9zM3 7.5L12 12l9-4.5M12 12v9" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+  clock:'<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  dots:'<circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/>',
+  lock:'<rect x="5" y="10.5" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10.5V8a4 4 0 018 0v2.5" fill="none" stroke="currentColor" stroke-width="2"/>',
+  x:'<path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  // status glyphs — shape carries meaning, not just color
+  scam:'<path d="M8.1 2.5h7.8l5.6 5.6v7.8l-5.6 5.6H8.1l-5.6-5.6V8.1z" fill="currentColor"/><path d="M12 7v6.2" style="stroke:var(--gi,#fff)" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="16.8" r="1.4" style="fill:var(--gi,#fff)"/>',
+  caution:'<path d="M12 2.8l10 17.4H2L12 2.8z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 9v5" style="stroke:var(--gi,#fff)" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="17.2" r="1.3" style="fill:var(--gi,#fff)"/>',
+  legit:'<circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M7.3 12.3l3.1 3.1 6.3-6.6" fill="none" style="stroke:var(--gi,#fff)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
+  done:'<circle cx="12" cy="12" r="9.5" fill="currentColor" opacity=".15"/><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7.8 12.3l2.8 2.8 5.6-5.9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+  queued:'<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="2.5 3"/>',
+  run:'<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2" opacity=".22"/><path class="spin" d="M12 3a9 9 0 019 9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
+  minus:'<circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 12h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+};
+const I = (n, cls='ico', label) => `<svg class="${cls}" viewBox="0 0 24 24" ${label?`role="img" aria-label="${label}"`:'aria-hidden="true"'}>${P[n]}</svg>`;
+
+/* ================= Scenario content ================= */
+const SC = {
+  sneaker:{
+    title:'dealznike-outlet.shop — Jordans 80% off', short:'Jordans 80% off store',
+    user:'Is dealznike-outlet.shop legit? Saw their ad on Instagram — Jordans 80% off.',
+    att:{name:'instagram-ad.png',meta:'Screenshot · 412 KB',kind:'ig',label:'IG'},
+    ack:'Got it. I’ll check <b>dealznike-outlet.shop</b> step by step and tell you what I find in plain words. You can keep chatting while I work.',
+    steps:['Read your screenshot','Quick scan for known scam signs','Check the website’s age and owner','Search complaints, reviews and warnings','Compare with the real brand’s stores'],
+    runAt:2, gateAt:3, now:'Looking up when dealznike-outlet.shop was registered and who owns it.', elapsed:'0:48', eta:'About 2 more minutes',
+    early:['The site was registered <b>9 days ago</b>; the owner is hidden.','Prices are <b>70–85% below</b> what Nike charges for the same shoes.','It is <b>not</b> on Nike’s list of authorized sellers.'],
+    leanKey:'scam', lean:'Leaning: likely a scam',
+    gateCost:'About 3 more minutes · searches complaint sites and brand-protection lists',
+    v:{key:'scam',kicker:'What we found',label:'Likely a scam',say:'We’d skip this one. Everything we found points to a fake store copying Nike.'},
+    ind:{
+      checking:{conf:['low','One signal so far: the domain and the ad look off, but nothing is confirmed.'],ripe:['high','Most checks haven’t run yet.']},
+      gate:{conf:['medium','Two independent records agree (domain age, Nike’s own price). No third source yet.'],ripe:['high','Two open threads: complaint sites and brand-protection lists. Likely to add real evidence.'],could:'Digging deeper could raise confidence to High.'},
+      verdict:{conf:['high','Four independent sources agree, including a public domain record. Nothing points the other way.'],ripe:['low','Settled. More searching keeps finding the same reports.']}},
+    against:['Website registered 9 days ago; owner hidden <a class="cite" href="#">1</a>','Prices 70–85% below Nike’s own store <a class="cite" href="#">2</a>','Not an authorized Nike retailer <a class="cite" href="#">3</a>','3 reports of payment taken, nothing delivered <a class="cite" href="#">4</a>'],
+    for:['Has a padlock (HTTPS). Any site can get one free, so it doesn’t show the store is safe <a class="cite" href="#">5</a>','Checkout uses a known card processor. That only means payments go through, not that orders ship.'],
+    todo:['Don’t pay or enter card details.','Already paid? Call the number on the back of your card and ask about a chargeback.','Report the ad to Instagram and at reportfraud.ftc.gov.'],
+    src:['Domain record (WHOIS)','Nike.com price','Nike retailer list','ScamAdviser reports','Certificate log'],
+    follow:['Is there a real Nike sale right now?','How do I get my money back?','Write a message to warn my family'],
+  },
+  usps:{
+    title:'USPS text — $1.99 redelivery fee', short:'USPS $1.99 text',
+    user:'Got this text: “Your USPS package is on hold — pay $1.99 redelivery fee: usps-delivery-fee.top”. Is it real?',
+    att:{name:'text-message.png',meta:'Screenshot · 188 KB',kind:'sms',label:'SMS'},
+    ack:'Thanks. I’ll compare this text with what USPS actually sends and check the link — without opening it on your device.',
+    steps:['Read your screenshot','Quick scan for known scam signs','Confirm with official USPS guidance','Check where the link really goes'],
+    runAt:1, gateAt:2, now:'Comparing the message with known fake-delivery text patterns.', elapsed:'0:12', eta:'Under a minute',
+    snap:true,
+    early:['USPS says it <b>never</b> texts asking for a payment.','The link goes to <b>usps-delivery-fee.top</b>, not usps.com.'],
+    leanKey:'scam', lean:'Leaning: scam (clear signs)',
+    gateCost:'About 1 more minute · we already have a clear answer',
+    v:{key:'scam',kicker:'What we found',label:'Scam',say:'This is a known fake-delivery text. Don’t tap the link.'},
+    ind:{
+      checking:{conf:['high','A decisive sign: the link isn’t usps.com.'],ripe:['low','The quick scan already settled it.']},
+      gate:{conf:['high','USPS’s own guidance confirms the pattern word for word.'],ripe:['low','Closed by direct observation. Nothing left to find would change the answer.'],could:'Digging deeper is unlikely to change anything.'},
+      verdict:{conf:['high','Matches an official USPS warning and the FTC alert word for word.'],ripe:['low','Closed by direct observation. Nothing more to dig.']}},
+    against:['USPS doesn’t send texts asking for fees <a class="cite" href="#">1</a>','Link points to usps-delivery-fee.top, not usps.com <a class="cite" href="#">2</a>','Matches the FTC’s “package on hold” text-scam alert <a class="cite" href="#">3</a>'],
+    for:['We looked for signs it could be real and found none.'],
+    todo:['Don’t tap the link. Delete the text.','Forward it to 7726 (SPAM) to report it to your carrier.','Entered card details? Call your bank now.'],
+    src:['USPS smishing guidance','Domain record','FTC consumer alert'],
+    follow:['I already tapped the link — what now?','How do I report this?','Show me other texts like this'],
+  },
+  etsy:{
+    title:'Etsy shop NorthLoomTextiles', short:'Etsy wool blanket seller',
+    user:'Is the Etsy shop NorthLoomTextiles safe to buy a $140 wool blanket from?',
+    att:null,
+    ack:'Sure — I’ll look at this seller’s history, reviews and any complaints, and weigh the good signs the same way as the bad ones.',
+    steps:['Read your message','Quick scan for known scam signs','Check the seller’s history and reviews','Search complaints and warnings'],
+    runAt:2, gateAt:3, now:'Reading through the shop’s reviews for patterns over time.', elapsed:'1:05', eta:'About 1 more minute',
+    early:['Selling on Etsy <b>since 2017</b> with 1,240 sales.','<b>4.8★</b> average; recent reviews mention fast shipping.'],
+    leanKey:'legit', lean:'Leaning: looks legitimate',
+    gateCost:'About 2 more minutes · checks whether the photos appear in other shops',
+    v:{key:'legit',kicker:'What we found',label:'Looks legitimate',say:'Nothing worrying turned up. This seller has a long, steady track record.'},
+    ind:{
+      checking:{conf:['low','Too early: only the shop page so far.'],ripe:['high','Reviews and complaints are still to check.']},
+      gate:{conf:['medium','Long sales history and steady reviews agree. Complaints not checked yet.'],ripe:['medium','One loose end: whether the photos are reused from other shops.'],could:'Digging deeper might raise confidence to High.'},
+      verdict:{conf:['high','A thorough sweep, counting the good signs the same way as the bad, came up clean.'],ripe:['medium','One loose end: photo reuse wasn’t fully checked. Worth a look before a bigger purchase.']}},
+    against:['Two 2023 reviews mention slow replies to messages <a class="cite" href="#">4</a>'],
+    for:['On Etsy since 2017 with 1,240 sales <a class="cite" href="#">1</a>','4.8★ from 512 reviews, steady over time <a class="cite" href="#">2</a>','Etsy checkout + Purchase Protection applies <a class="cite" href="#">3</a>'],
+    todo:['Pay through Etsy checkout only — never off-platform.','Keep all order messages inside Etsy.'],
+    src:['Etsy shop page','Etsy reviews','Etsy Purchase Protection','Reddit r/Etsy search'],
+    follow:['Check the photos too','What does Purchase Protection cover?','Compare with similar blankets'],
+  }
+};
+const VMETA = {scam:{glyph:'scam',tone:'danger'},caution:{glyph:'caution',tone:'warn'},legit:{glyph:'legit',tone:'ok'}};
+const HISTORY = [
+  {g:'Today',items:[['sneaker','scam','high','low'],['usps','scam','high','low']]},
+  {g:'Yesterday',items:[['etsy','legit','high','medium']]},
+  {g:'Previous 7 days',items:[['Recall: baby lounger DL-2','caution','medium','high'],['Company: QuickFlix subscription','caution','high','medium'],['Bank “fraud team” voicemail','scam','high','low']]},
+];
+const CONF = {low:{word:'Low',n:1},medium:{word:'Medium',n:2},high:{word:'High',n:3}};
+const RIPE = {low:{word:'Low',say:'No, it’s settled',short:'settled'},medium:{word:'Medium',say:'Maybe, a loose end or two',short:'loose ends'},high:{word:'High',say:'Yes, likely to find more',short:'more to find'}};
+const DEF = {
+  verdict:'Our overall reading of the evidence. A snapshot, not a certificate.',
+  conf:'How well the evidence backs up the finding. High means several independent sources agree, including at least one official record. Low means thin or single-source evidence.',
+  ripe:'Whether more research would likely turn up something new. It is separate from how bad things look: a scam can be certain and settled, and a fine shop can still have loose ends.'
+};
+
+/* ================= Options ================= */
+const VIEW_LABEL = {focus:'Focus',classic:'Classic',split:'Report'};
+const LAYOUTS = {
+  classic:{name:'Classic thread',desc:'ChatGPT-style: history sidebar, centered conversation, docked composer.',
+    notes:['<b>Instantly familiar.</b> Millions already know this shape — zero learning curve for the core “ask → answer” loop.','History in the sidebar replaces the old “Recent checks” table and the 8-item nav.','Verdict, gate and evidence are <b>rich messages</b>, so the answer is the biggest thing on screen.'],
+    trade:'Long reports push the verdict off-screen as the thread grows; mitigated by pinning the verdict card and a “Jump to answer” chip.'},
+  split:{name:'Thread + live report',desc:'Claude-artifacts style: chat on the left, a report panel that builds itself on the right.',
+    notes:['<b>Talk and evidence side by side.</b> The chat stays conversational; the panel is the durable, shareable report.','The panel fills in live as stages run — skeleton → findings → verdict — so waiting 1–5 min feels like progress.','Tabs (Summary · Evidence · Sources) keep the fairness mandate visible without bloating chat.'],
+    trade:'Needs ≥ 1100 px; collapses to a “View full report” sheet on tablets and phones.'},
+  focus:{name:'Focus — default view',desc:'Calm, single column, larger type and only quick-reply buttons at decision points.',
+    notes:['<b>Built for anxious or older users</b> — one column, no chrome, big quick replies instead of free-text decisions.','History is one tap away behind the menu button; nothing else competes with the answer.','Pairs with the 18–20 px reading sizes and the read-aloud action.'],
+    trade:'Power users lose the always-visible history; keep ⌘K search and the menu button for them.'},
+};
+const PRESETS = {
+  'Focus (default)':{layout:'focus',msgStyle:'flat',verdictStyle:'card',device:'desktop',theme:'light',accent:'teal',size:18,density:'comfy',hc:false,serif:false,boxy:false,indStyle:'cards',live:true,hist:true,pin:true},
+  'ChatGPT-like':{layout:'classic',msgStyle:'flat',verdictStyle:'card',device:'desktop',theme:'light',accent:'teal',size:16,density:'comfy',hc:false,serif:false,boxy:false,indStyle:'cards',live:true,hist:true,pin:true},
+  'Claude-like + report':{layout:'split',msgStyle:'flat',verdictStyle:'card',device:'desktop',theme:'light',accent:'clay',size:16,density:'comfy',hc:false,serif:true,boxy:false,indStyle:'cards',live:true,hist:true,pin:true},
+  'Calm & large':{layout:'focus',msgStyle:'flat',verdictStyle:'banner',device:'desktop',theme:'light',accent:'indigo',size:20,density:'airy',hc:true,serif:false,boxy:false,indStyle:'cards',live:true,hist:false,pin:true},
+  'Night researcher':{layout:'split',msgStyle:'flat',verdictStyle:'sentence',device:'desktop',theme:'dark',accent:'teal',size:16,density:'compact',hc:false,serif:false,boxy:true,indStyle:'row',live:true,hist:true,pin:true},
+  'Phone, one-handed':{layout:'classic',msgStyle:'bubbles',verdictStyle:'card',device:'phone',theme:'light',accent:'indigo',size:18,density:'comfy',hc:false,serif:false,boxy:false,indStyle:'cards',live:true,hist:true,pin:true},
+};
+const DEFAULTS = {...PRESETS['Focus (default)'], stage:'verdict', scenario:'sneaker', drawer:false};
+const state = {...DEFAULTS};
+
+const ACCENTS = {
+  teal:{l:'#0b6b66',d:'#5cc8bd',name:'teal'},
+  indigo:{l:'#3c45c2',d:'#a3abff',name:'indigo'},
+  clay:{l:'#a2451c',d:'#eb9a72',name:'clay (warm terracotta)'},
+  forest:{l:'#2b6a37',d:'#86cf94',name:'forest green'},
+  ink:{l:'#1e1e1c',d:'#ececea',name:'monochrome ink'},
+};
+
+function tokens(){
+  const dark = state.theme==='dark', hc = state.hc, a = ACCENTS[state.accent];
+  const acc = dark?a.d:a.l;
+  const T = dark ? {
+    bg:'#1f1f1e',side:'#181817',surface:'#262625',surface2:'#30302e',line:hc?'#8a8a85':'#3b3b38',
+    text:hc?'#ffffff':'#ececea',muted:hc?'#d6d6d2':'#aaaaa4',hover:'#2e2e2c',sel:'#333331',bubble:'#30302e',
+    accent:acc,'accent-ink':'#121212','accent-text':acc,'accent-soft':'color-mix(in srgb, '+acc+' 14%, transparent)',
+    danger:'#ff8f85',dsoft:'#3b201e',warn:'#f5c260',wsoft:'#3a3018',ok:'#86d79e',osoft:'#1b3424',cshadow:'none',gi:'#151515'
+  } : {
+    bg:'#ffffff',side:'#f7f7f5',surface:'#ffffff',surface2:'#f2f2ef',line:hc?'#6b6b66':'#e2e2dd',
+    text:hc?'#000000':'#1c1c1a',muted:hc?'#2f2f2c':'#5b5b56',hover:'#ececea',sel:'#e8e8e4',bubble:'#f0f0ec',
+    accent:acc,'accent-ink':'#ffffff','accent-text':acc,'accent-soft':'color-mix(in srgb, '+acc+' 9%, white)',
+    danger:'#b42318',dsoft:'#fdeceb',warn:'#8a5800',wsoft:'#fff4dc',ok:'#1e6b34',osoft:'#e7f4ea',cshadow:'0 6px 24px rgba(0,0,0,.06)',gi:'#ffffff'
+  };
+  if(state.accent==='ink'&&dark) T['accent-ink']='#121212';
+  return T;
+}
+function vVars(key,T){
+  const m={scam:[T.danger,T.dsoft],caution:[T.warn,T.wsoft],legit:[T.ok,T.osoft]}[key];
+  const ink = state.theme==='dark' ? '#141414' : '#ffffff';
+  return `--vc:${m[0]};--vsoft:${m[1]};--vink:${ink}`;
+}
+
+/* ================= Builders ================= */
+const S = () => SC[state.scenario];
+const glyph = (k, cls='gl') => I(VMETA[k].glyph, cls, {scam:'Scam',caution:'Caution',legit:'Looks legitimate'}[k]);
+
+function sidebar(){
+  const s=state.scenario;
+  let h=`<nav class="sb" aria-label="Checks and tools">
+  <div class="sb-top"><div class="brand"><span class="mark">${I('shield')}</span>ScamShield</div>
+  <button class="icon-btn" aria-label="Close sidebar">${I('side')}</button></div>
+  <button class="new-btn">${I('edit')} New check <kbd>Ctrl K</kbd></button>
+  <div class="sb-sec">
+    <button class="sb-item">${I('search')}<span class="t">Search past checks</span></button>
+  </div>
+  <div class="sb-scroll">
+  <div class="sb-sec"><div class="sb-h">Start with</div>
+    <button class="sb-item">${I('store')}<span class="t">Store, ad or message</span></button>
+    <button class="sb-item">${I('recall')}<span class="t">Product recall</span></button>
+    <button class="sb-item">${I('bldg')}<span class="t">Company background</span></button>
+    <button class="sb-item">${I('box')}<span class="t">Product deep-dig</span></button>
+  </div>`;
+  HISTORY.forEach(grp=>{
+    h+=`<div class="sb-sec"><div class="sb-h">${grp.g}</div>`;
+    grp.items.forEach(([id,k,c,rp])=>{
+      const t = SC[id]?SC[id].short:id;
+      const on = (id===s && state.stage!=='empty');
+      const running = (id===s && state.stage!=='verdict' && state.stage!=='empty');
+      const st = running ? I('run','dot-s','In progress') : glyph(k,'dot-s');
+      let sub='';
+      if(state.hist){
+        if(running){ const L=S().ind[state.stage==='gate'?'gate':'checking']; sub = state.stage==='gate'?'Waiting for your call':'Checking… sure so far: '+CONF[L.conf[0]].word; }
+        else sub = `Sure: ${CONF[c].word} · Dig more: ${RIPE[rp].word}`;
+      }
+      const re = (state.hist && !running && rp==='high') ? `<span class="rechk" title="Ripeness is high: new information is likely">Re-check</span>` : '';
+      h+=`<button class="sb-item${on?' on':''}" ${on?'aria-current="page"':''} style="${vVars(k,tokens())};color:var(--text)"><span style="color:var(--vc);display:flex">${st}</span><span class="tw"><span class="t">${t}</span>${sub?`<span class="t2">${sub}</span>`:''}</span>${re}</button>`;
+    });
+    h+='</div>';
+  });
+  h+=`</div><div class="sb-foot">
+    <button class="sb-item">${I('book')}<span class="t">Learn the warning signs</span></button>
+    ${state.device==='phone'?`<div class="vsw-sec"><div class="sb-h" style="padding:4px 0 6px">View</div><div class="vsw" role="radiogroup" aria-label="View"><button role="radio" data-view="focus" aria-checked="${state.layout!=='classic'}">${I('focus')}Focus</button><button role="radio" data-view="classic" aria-checked="${state.layout==='classic'}">${I('side')}Classic</button></div></div>`:''}
+    <button class="sb-item">${I('gear')}<span class="t">Settings &amp; reading size</span></button>
+    <div class="me"><span class="av">RW</span><span class="t" style="flex:1">Your checks</span><span class="badge" style="padding:3px 8px"><i></i>Demo</span></div>
+  </div></nav>`;
+  return h;
+}
+
+function composer(mode){
+  const running = state.stage==='checking';
+  const ph = state.stage==='empty' ? 'Paste a link, a message, or describe what you saw…' : (running ? 'Ask anything while we check…' : 'Ask a follow-up…');
+  const showLabel = state.layout==='focus' || state.stage==='empty';
+  return `<div class="composer-box">
+    ${showLabel?`<label class="c-label" for="cmp">${state.stage==='empty'?'What would you like to check?':'Your message'}</label>`:`<label class="sr" for="cmp">Message ScamShield</label>`}
+    <div class="composer">
+      <textarea id="cmp" rows="${mode==='hero'?3:1}" placeholder="${ph}"></textarea>
+      <div class="c-row">
+        <button class="chip" aria-label="Add a screenshot or file">${I('clip')} ${state.device==='phone'?'':'Add screenshot'}</button>
+        <button class="chip" aria-haspopup="listbox">${I('store')} ${state.device==='phone'?'Store':'Store, ad or message'} ${I('chev')}</button>
+        ${state.device==='phone'?'':`<button class="chip" aria-haspopup="listbox">Worry: Is it legit? ${I('chev')}</button>`}
+        <button class="icon-btn" aria-label="Speak instead of typing" style="margin-left:auto">${I('mic')}</button>
+        ${running?`<button class="send stop" aria-label="Stop the check">${I('stop')}</button>`:`<button class="send" style="margin-left:0" aria-label="Send">${I('up')}</button>`}
+      </div>
+    </div>
+    ${mode==='hero'?'':`<div class="c-foot">ScamShield gives evidence, not guarantees. Not legal or financial advice.</div>`}
+  </div>`;
+}
+
+function userMsg(){
+  const s=S();
+  const att = s.att ? `<div class="attach"><span class="thumb ${s.att.kind==='sms'?'sms':''}">${s.att.label}</span><span>${s.att.name}<small>${s.att.meta}</small></span></div>`:'';
+  return `<div class="msg user"><div class="u-bub">${att}${s.user}</div></div>`;
+}
+function asst(inner, last=false){
+  return `<div class="msg asst${last?' last':''}"><div class="a-av">${I('shield')}</div><div class="a-body"><div class="a-name">ScamShield</div>${inner}</div></div>`;
+}
+
+function tracker(){
+  const s=S();
+  const lis = s.steps.map((t,i)=>{
+    let st,cls,lab;
+    if(i<s.runAt){st=I('done','dot-s');cls='d';lab='Done';}
+    else if(i===s.runAt){st=I('run','dot-s');cls='run';lab='Working…';}
+    else {st=I('queued','dot-s');cls='q';lab=(i>=s.gateAt?'Asks you first':'Next');}
+    return `<li class="${cls}"><span style="color:${cls==='q'?'var(--muted)':'var(--accent-text)'};display:flex">${st}</span>${t}<span class="st">${lab}</span></li>`;
+  }).join('');
+  return `<section class="tracker" aria-label="Check progress">
+    <div class="tr-hd">${I('clock')}<b>Checking ${s.short}</b><span class="mono">${s.elapsed} elapsed</span></div>
+    <div class="now" role="status" aria-live="polite"><span style="color:var(--accent-text);display:flex">${I('run','dot-s')}</span><p><b>Right now:</b> ${s.now}<br><small>${s.eta}. We’ll pause and ask before any longer search.</small></p></div>
+    <ol class="steps">${lis}</ol>
+    ${state.live?`<div class="tr-ind" aria-live="polite"><div class="cap">So far — these will change as we check</div>${irow('checking')}</div>`:''}</section>`;
+}
+
+function confViz(c){
+  return `<div class="meter" role="img" aria-label="Confidence ${CONF[c].word}, ${CONF[c].n} of 3">${[1,2,3].map(n=>`<i class="${n<=CONF[c].n?'f':''}"></i>`).join('')}</div><div class="scale-l" aria-hidden="true"><span>Low</span><span>Medium</span><span>High</span></div>`;
+}
+function ripeViz(r){
+  return `<div class="rscale" role="img" aria-label="Ripeness ${RIPE[r].word} on a scale of Low, Medium, High">${['low','medium','high'].map(k=>`<span class="${k===r?'on':''}">${RIPE[k].word}</span>`).join('')}</div>`;
+}
+function verdictVal(phase){
+  const s=S();
+  if(phase==='verdict') return {key:s.v.key, html:`${glyph(s.v.key)}${s.v.label}`};
+  if(phase==='gate') return {key:s.leanKey, html:`${glyph(s.leanKey)}${s.lean.replace('Leaning: ','Leaning ')}`};
+  return {key:null, html:`<span style="color:var(--muted);display:flex">${I('queued','gl')}</span>Still forming`};
+}
+function indCard(kind, phase){
+  const s=S(), L=s.ind[phase], T=tokens(), fin = phase==='verdict';
+  const tag = fin?'':`<span class="sofar">so far</span>`;
+  if(kind==='verdict'){
+    const v=verdictVal(phase);
+    return `<div class="ind" style="${v.key?vVars(v.key,T):''}"><div class="lab">What we found <span class="mono">verdict</span></div>
+      <div class="val">${v.html} ${tag}</div>
+      <details><summary>What does this mean?</summary>${DEF.verdict}</details></div>`;
+  }
+  if(kind==='conf'){
+    const c=L.conf[0], prev = fin && s.ind.gate.conf[0]!==c ? `<div class="traj">${I('clock')} Was <b>${CONF[s.ind.gate.conf[0]].word}</b> at your call</div>`:'';
+    return `<div class="ind"><div class="lab">How sure we are <span class="mono">confidence</span></div>
+      <div class="val">${CONF[c].word} ${tag}</div>${confViz(c)}
+      <p class="basis">${L.conf[1]}</p>${prev}
+      <details><summary>What does this mean?</summary>${DEF.conf}</details></div>`;
+  }
+  const rp=L.ripe[0], prev = fin && s.ind.gate.ripe[0]!==rp ? `<div class="traj">${I('clock')} Was <b>${RIPE[s.ind.gate.ripe[0]].word}</b> at your call</div>`:'';
+  return `<div class="ind"><div class="lab">Worth digging more? <span class="mono">ripeness</span></div>
+    <div class="val">${RIPE[rp].say} ${tag}</div>${ripeViz(rp)}
+    <p class="basis">${L.ripe[1]}</p>${prev}
+    <details><summary>What does this mean?</summary>${DEF.ripe}</details></div>`;
+}
+function indicators(narrow, phase='verdict'){
+  return `<div class="inds${narrow?' narrow':''}">${indCard('verdict',phase)}${indCard('conf',phase)}${indCard('ripe',phase)}</div>`;
+}
+function irow(phase, compact=false){
+  const s=S(), L=s.ind[phase], T=tokens(), v=verdictVal(phase), c=L.conf[0], rp=L.ripe[0];
+  const mm = `<span class="mm" aria-hidden="true">${[1,2,3].map(n=>`<i class="${n<=CONF[c].n?'f':''}"></i>`).join('')}</span>`;
+  const mr = `<span class="mr" aria-hidden="true">${['low','medium','high'].map(k=>`<i class="${['low','medium','high'].indexOf(k)<=['low','medium','high'].indexOf(rp)?'f':''}"></i>`).join('')}</span>`;
+  return `<div class="irow" role="group" aria-label="Indicators${phase==='verdict'?'':' so far'}">
+    <span class="ipill" style="${v.key?vVars(v.key,T):''}">${compact ? (v.key?glyph(v.key).replace('class="gl"','class="gl" style="color:var(--vc)"'):I('queued','gl','Still forming')) : v.html.replace('class="gl"','class="gl" style="color:var(--vc)"')}</span>
+    <span class="ipill"><span class="k">${compact?'Sure':'How sure:'}</span><b>${CONF[c].word}</b>${mm}</span>
+    <span class="ipill"><span class="k">Dig more?</span><b>${RIPE[rp].word}</b>${mr}${compact?'':`<span class="k">· ${RIPE[rp].short}</span>`}</span>
+  </div>`;
+}
+function recOf(){ const r=S().ind.gate.ripe[0]; return r==='low'?'wrap':'dig'; }
+function verdictBlock(withInds=true){
+  const s=S(), T=tokens(), vv=vVars(s.v.key,T), narrow=(state.size>=20 || state.layout==='focus') && state.device!=='phone';
+  const inds = !withInds ? `<div style="margin:0 0 12px">${irow('verdict')}</div>`
+    : state.indStyle==='row' ? `<div style="padding:${state.verdictStyle==='card'?'14px 16px':'0 0 12px'}">${irow('verdict')}</div>`
+    : indicators(narrow,'verdict') + `<p class="why3">These three are scored separately on purpose: a scam can be certain <i>and</i> settled; a good shop can still have loose ends.</p>`;
+  if(state.verdictStyle==='banner'){
+    return `<div style="${vv}"><div class="v-banner" role="status">${I(VMETA[s.v.key].glyph,'gl')}<div><h3 class="disp">${s.v.label}</h3><p>${s.v.say}</p></div></div>${inds}</div>`;
+  }
+  if(state.verdictStyle==='sentence'){
+    return `<div style="${vv}"><div class="v-sent" role="status"><h3 class="disp">${glyph(s.v.key)}${s.v.say}</h3></div>${inds}</div>`;
+  }
+  return `<div class="v-card" style="${vv}" role="status">
+    <div class="v-top">${glyph(s.v.key)}<div><div class="k">${s.v.kicker}</div><h3 class="disp">${s.v.label}</h3><p>${s.v.say}</p></div></div>
+    ${inds}</div>`;
+}
+
+function evidence(narrow){
+  const s=S();
+  return `<div class="ev${narrow?' narrow':''}">
+    <section><h4><span style="color:var(--danger);display:flex">${I('caution','dot-s')}</span>What counts against it</h4><ul>${s.against.map(x=>`<li>${x}</li>`).join('')}</ul></section>
+    <section><h4><span style="color:var(--ok);display:flex">${I('legit','dot-s')}</span>What counts for it</h4><ul>${s.for.map(x=>`<li>${x}</li>`).join('')}</ul></section>
+  </div>`;
+}
+function sources(){
+  return `<div class="srcs" aria-label="Sources">${S().src.map((x,i)=>`<a class="src" href="#"><b>${i+1}</b>${x}</a>`).join('')}</div>`;
+}
+function msgActions(){
+  return `<div class="acts">
+    <button class="lab">${I('speak')} Read aloud</button>
+    <button class="lab">${I('share')} Share with family</button>
+    <button class="icon-btn" aria-label="Copy answer">${I('copy')}</button>
+    <button class="icon-btn" aria-label="This was helpful">${I('up2')}</button>
+    <button class="icon-btn" aria-label="More options">${I('dots')}</button></div>`;
+}
+
+function threadHTML(){
+  const s=S(), st=state.stage, split = state.layout==='split' && state.device!=='phone';
+  let h=userMsg();
+  if(st==='checking'){
+    h+=asst(`<div class="a-text"><p>${s.ack}</p></div>${tracker()}`, true);
+  }
+  if(st==='gate'||st==='verdict'){
+    h+=asst(`<div class="a-text"><p>${s.ack}</p></div>`);
+    const early = `<button class="tr-min" aria-expanded="false"><span style="color:var(--accent-text);display:flex">${I('done','dot-s')}</span>First pass done — ${s.gateAt} of ${s.steps.length} steps${s.snap?' · stopped early on a decisive sign':''}<span class="mono">${s.elapsed}</span>${I('chev')}</button>`;
+    const gateBody = `${early}
+      <div class="a-text"><p>Here’s what stands out so far:</p><ul>${s.early.map(x=>`<li>${x}</li>`).join('')}</ul>
+      <p style="display:flex;align-items:center;gap:8px;${vVars(s.leanKey,tokens())}"><span style="color:var(--vc);display:flex">${glyph(s.leanKey,'dot-s')}</span><b>${s.lean}</b> <span style="color:var(--muted)">· not final yet</span></p></div>
+      ${gateCard(st)}`;
+    if(st==='gate'){ h+=asst(gateBody,true); }
+    else{
+      h+=asst(gateBody.replace('class="gate"','class="gate" style="opacity:.7"'));
+      const wrap = recOf()==='wrap';
+      h+=`<div class="msg user"><div class="u-bub">${wrap?'No, wrap up now':'Yes, dig deeper'}</div></div>`;
+      let body = `<button class="tr-min">${I('done','dot-s')} Checked ${wrap?s.gateAt:s.steps.length} things · ${wrap?6:14} sources read<span class="mono">${wrap?s.elapsed:'3:41'}</span>${I('chev')}</button>${verdictBlock(!split)}`;
+      if(split){
+        body += `<div class="a-text"><p>${S().todo[0]} The reasons behind each indicator and the full evidence (what counts for <i>and</i> against) are in the report on the right.</p></div>`;
+      } else {
+        body += evidence(false) + `<div class="todo"><h4>What to do now</h4><ol>${s.todo.map(x=>`<li>${x}</li>`).join('')}</ol></div>` + sources();
+        if(state.device==='phone') body += `<button class="sheet-btn">${I('panel')} View full report</button>`;
+      }
+      body += `<p class="caveat">${I('lock')} This is a snapshot of public evidence on ${'Dec 17, 2026'}, not a guarantee.</p>` + msgActions()
+        + `<div class="follow">${s.follow.map(f=>`<button class="reply">${f}</button>`).join('')}</div>`;
+      h+=asst(body,true);
+    }
+  }
+  return `<div class="col" role="log" aria-live="polite" aria-label="Conversation">${h}</div>`;
+}
+
+function gateCard(st){
+  const s=S(), G=s.ind.gate, rec=recOf(), rp=G.ripe[0];
+  const tagTxt = rp==='medium'?'Optional':'Recommended';
+  const why = rp==='high' ? `We suggest digging deeper: there are open threads likely to change or firm up the answer.`
+    : rp==='medium' ? `Either choice is reasonable: one loose end is left, but the picture is fairly clear.`
+    : `We suggest wrapping up: the answer is already settled, so more digging is unlikely to change it.`;
+  const btn = (k,label) => `<button class="reply ${st==='gate'&&rec===k?'pri':''}">${label}${rec===k?` <span class="rec">${tagTxt}</span>`:''}</button>`;
+  return `<section class="gate" aria-labelledby="gt"><h3 id="gt">Your call: dig deeper?</h3>
+    <p class="why-rec">${why}</p>
+    <div class="replies" role="group" aria-label="Choose what happens next">
+      ${btn('dig','Yes, dig deeper')}${btn('wrap','No, wrap up now')}
+      <button class="reply">Look at something specific…</button></div>
+    <p style="margin:10px 0 0;font-size:.88em">${s.gateCost}</p>
+    <div class="gate-ind">${indCard('ripe','gate')}${indCard('conf','gate').replace('</p>',' '+G.could+'</p>')}</div></section>`;
+}
+
+function pinStrip(){
+  const st=state.stage, split = state.layout==='split' && state.device!=='phone';
+  if(!state.pin || split || (st!=='gate' && st!=='verdict')) return '';
+  const jump = st==='verdict' && state.device!=='phone' ? `<button class="ghost" style="min-height:32px">Jump to answer ${I('chev')}</button>`:'';
+  return `<div class="pin" aria-label="Pinned summary">${irow(st, state.device==='phone')}${jump}</div>`;
+}
+
+function emptyHTML(){
+  const sugs=[['store','Is this online store legit?','Paste a link or a screenshot of the ad'],['msg','Is this text or email a scam?','Paste it word for word — we won’t open links'],['recall','Has this product been recalled?','Name, model number or a photo of the label'],['bldg','Can I trust this company?','Complaints, lawsuits, hidden fees']];
+  const greet = state.layout==='focus' ? 'What would you like to check today?' : 'Not sure about something? Let’s check it together.';
+  return `<div class="hero"><h1 class="disp">${greet}</h1><p class="lead">Paste a link, a message, or a screenshot. We’ll tell you what we find in plain words.</p>
+    ${composer('hero')}
+    <div class="sugs">${sugs.map(([i,t,d])=>`<button class="sug"><span class="si">${I(i)}</span><span><b>${t}</b><span class="sd">${d}</span></span></button>`).join('')}</div>
+    <p class="privacy">${I('lock')} We never open links on your device. Screenshots are shrunk before they leave your browser.</p></div>`;
+}
+
+function reportPanel(){
+  const s=S(), st=state.stage, T=tokens();
+  let body;
+  if(st==='empty'){
+    body=`<div class="rp-empty"><div><div class="big">${I('panel')}</div><b>Your report builds here</b><p style="margin:4px 0 0">As we check, findings, the verdict and every source collect in this panel — ready to save or share.</p></div></div>`;
+  } else if(st==='checking'){
+    body=`<h4 style="margin-top:0">Indicators so far</h4>${indicators(true,'checking')}
+      <h4>Found so far</h4><div class="find"><span style="color:var(--danger)">${I('caution','gl')}</span><span>${s.early[0]}</span></div>
+      <div class="sk shimmer" style="width:92%"></div><div class="sk shimmer" style="width:70%"></div>
+      <h4>Sources</h4><div class="srcs"><a class="src" href="#"><b>1</b>${s.src[0]}</a></div><div class="sk shimmer" style="width:40%"></div>`;
+  } else if(st==='gate'){
+    body=`<div class="mini-v" style="${vVars(s.leanKey,T)}">${glyph(s.leanKey)}<div><span class="mono" style="color:var(--muted)">PRELIMINARY</span><b>${s.lean.replace('Leaning: ','').replace(/^./,c=>c.toUpperCase())}</b></div></div>
+      <h4>Indicators so far</h4>${indicators(true,'gate')}
+      <h4>Found so far</h4>${s.early.map(x=>`<div class="find"><span style="color:var(--${s.leanKey==='legit'?'ok':'danger'})">${I(s.leanKey==='legit'?'legit':'caution','gl')}</span><span>${x}</span></div>`).join('')}
+      <h4>Waiting on you</h4><p style="margin:0;color:var(--muted)">Choose “dig deeper” or “wrap up” in the chat to finish the report.</p>`;
+  } else {
+    body=`<div class="mini-v" style="${vVars(s.v.key,T)}">${glyph(s.v.key)}<div><b>${s.v.label}</b><span>${s.v.say}</span></div></div>
+      <h4>Indicators</h4>${indicators(true,'verdict')}
+      <h4>Evidence</h4>${evidence(true)}
+      <h4>What to do now</h4><ol style="margin:0;padding-left:1.2em">${s.todo.map(x=>`<li style="margin:.3em 0">${x}</li>`).join('')}</ol>
+      <h4>Sources</h4>${sources()}`;
+  }
+  return `<aside class="rp" aria-label="Report">
+    <div class="rp-hd">${I('panel')}<b>Report</b>${st==='verdict'?`<button class="ghost">${I('share')} Share</button>`:''}<button class="icon-btn" aria-label="Close report">${I('x')}</button></div>
+    <div class="tabs" role="tablist"><button class="tab on" role="tab" aria-selected="true">Summary</button><button class="tab" role="tab">Evidence</button><button class="tab" role="tab">Sources</button></div>
+    <div class="rp-body">${body}</div></aside>`;
+}
+
+function viewSwitch(iconsOnly){
+  const ic={focus:'focus',classic:'side',split:'panel'};
+  return `<div class="vsw" role="radiogroup" aria-label="View">${['focus','classic','split'].map(v=>`<button role="radio" data-view="${v}" aria-checked="${state.layout===v}" ${iconsOnly?`aria-label="${VIEW_LABEL[v]} view" title="${VIEW_LABEL[v]} view"`:''}>${I(ic[v])}${iconsOnly?'':VIEW_LABEL[v]}</button>`).join('')}</div>`;
+}
+function topBar(){
+  const s=S(), phone = state.device==='phone', empty = state.stage==='empty';
+  const left = (phone || state.layout==='focus') ? `<button class="icon-btn" aria-label="Open menu and past checks">${I('menu')}</button>` : '';
+  const title = empty ? (phone||state.layout==='focus'?'<span class="brand" style="font-size:1em"><span class="mark" style="width:26px;height:26px">'+I('shield')+'</span>ScamShield</span>':'') : `<span class="ttl">${s.title}</span>`;
+  const right = phone ? `<button class="icon-btn" aria-label="New check">${I('edit')}</button>`
+    : `<span class="badge" title="No live research — canned demo answers"><i></i>Demo mode</span>
+       ${viewSwitch(state.layout==='split')}
+       ${empty?'':`<button class="ghost">${I('share')} Share</button>`}`;
+  return `<div><header class="top${empty?'':' lined'}">${left}${title}<span class="sp"></span>${right}</header>${pinStrip()}</div>`;
+}
+
+function renderApp(){
+  const T=tokens(), phone=state.device==='phone';
+  const showSide = !phone && state.layout!=='focus';
+  const showPanel = !phone && state.layout==='split';
+  const cols = [showSide?'264px':null,'minmax(0,1fr)',showPanel?'400px':null].filter(Boolean).join(' ');
+  const vars = Object.entries(T).map(([k,v])=>`--${k}:${v}`).join(';');
+  const colw = state.layout==='focus' ? '700px' : (showPanel?'680px':'760px');
+  const g = {compact:.7,comfy:1,airy:1.35}[state.density];
+  const cls = ['app', phone?'phone':'', state.msgStyle==='bubbles'?'bubbles':'', state.serif?'serif':'', state.boxy?'boxy':'', state.layout==='focus'?'guided':''].join(' ');
+  const main = `<div class="main">${topBar()}${state.stage==='empty'
+      ? `<div class="thread">${emptyHTML()}</div><div></div>`
+      : `<div class="thread" id="thr">${threadHTML()}</div><div class="cdock">${composer()}</div>`}</div>`;
+  const drawer = (phone && state.drawer) ? `<div class="drawer-scrim"></div><div class="drawer">${sidebar()}</div>` : '';
+  return `<div class="${cls}" style="${vars};--fs:${state.size}px;--colw:${colw};--g:${g};grid-template-columns:${cols};color-scheme:${state.theme}">
+    ${showSide?sidebar():''}${main}${showPanel?reportPanel():''}${drawer}</div>`;
+}
+
+/* ================= Frame & scaling ================= */
+const frame=document.getElementById('frame'), wrap=document.getElementById('frameWrap'), pgStage=document.getElementById('pgStage');
+function renderPreview(){
+  const phone=state.device==='phone';
+  const w = phone?390:1280, h = phone?844:800;
+  frame.className='frame'+(phone?' phone':'');
+  frame.style.width=w+'px'; frame.style.height=h+'px';
+  frame.innerHTML = phone
+    ? `<div style="height:100%;display:grid;grid-template-rows:auto 1fr;background:${tokens().bg};color:${tokens().text}"><div style="display:flex;justify-content:space-between;padding:12px 28px 4px;font:600 13px system-ui,sans-serif"><span>9:41</span><span>●●● 100%</span></div>${renderApp()}</div>`
+    : renderApp();
+  fit();
+  const thr = frame.querySelector('#thr');
+  if(thr){
+    const tgt = state.stage==='gate' ? thr.querySelector('.msg.last .gate') : thr.querySelector('.msg.last');
+    thr.scrollTop = 0;
+    if(tgt){ const k = (thr.getBoundingClientRect().height/thr.offsetHeight)||1; const d = (tgt.getBoundingClientRect().top - thr.getBoundingClientRect().top)/k; thr.scrollTop = Math.max(0, d - (state.stage==='gate'?16:12)); }
+  }
+}
+function fit(){
+  const phone=state.device==='phone', w=phone?390:1280, h=phone?844:800;
+  const avW = pgStage.clientWidth-36, avH = pgStage.clientHeight-36;
+  const sc = Math.min(1, avW/(w+(phone?22:0)), phone?1:Math.max(.45,avH/h));
+  wrap.style.transform=`scale(${sc})`;
+  wrap.style.height=(h*sc)+'px'; wrap.style.width=(w*sc)+'px';
+  wrap.style.transformOrigin='top left';
+}
+new ResizeObserver(fit).observe(pgStage);
+
+/* ================= Prompt ================= */
+function updatePrompt(){
+  const L=LAYOUTS[state.layout], parts=[];
+  let p = `Redesign the ScamShield web app (app/static/*, FastAPI in app/main.py) as a chat-first product modeled on ChatGPT/Claude. Every check becomes a conversation: the user's question (text, link, pasted message, screenshot) is a user message; the staged skill's progress, gates and verdict render as rich assistant messages instead of the current form + raw-markdown panel.\n\n`;
+  p += `Views: Focus is the default for every new user. Classic thread and Thread + live report are selectable views: a 3-option segmented "View" switcher (Focus · Classic · Report, radiogroup, icons + labels; icons-only with tooltips when space is tight) sits in the header next to Share and is mirrored in Settings; the choice persists per user (localStorage now, account later). On phones only Focus and Classic are offered (in the menu drawer); the report opens as a bottom sheet.\n\nCurrently shown — "${L.name}": ${L.desc}`;
+  if(state.layout==='classic') p+=` Left sidebar (264px, collapsible): New check (Ctrl K), Search past checks, a "Start with" list mapping the four skills (Store/ad/message → rdw-scamshield-check-v2, Product recall, Company background, Product deep-dig), history grouped Today/Yesterday/Previous 7 days with a status glyph per check, and Learn + Settings at the bottom. Theme/Apps/Video move under Settings → More. Conversation column max 760px, composer docked at the bottom.`;
+  if(state.layout==='split') p+=` Three columns: history sidebar (264px), conversation (max 680px), and a 400px Report panel with Summary / Evidence / Sources tabs that builds live — skeleton while stages run, preliminary lean at the gate, full verdict + evidence + sources when done. Below 1100px the panel becomes a "View full report" bottom sheet.`;
+  if(state.layout==='focus') p+=` No persistent sidebar — history sits behind a menu button. Single 700px column, visible composer label, and decisions offered only as large quick-reply buttons (≥52px).`;
+  p += `\n\nConversation design:\n- Empty state: a greeting headline, the composer centered with a visible label, four suggestion cards (store legit? / text or email scam? / recalled? / trust this company?) and a privacy line ("we never open links on your device").\n- While checking: a stage tracker message with a plain-language "Right now: …" sentence inside role="status" aria-live="polite", elapsed time + estimate, and a step list where state is shape + word (✓ Done, spinner Working…, dashed ring Next / Asks you first). The send button turns into Stop.\n- Gate: early findings as bullets, a "Leaning: … · not final yet" line, then a "Your call: dig deeper?" card with three quick replies — "Yes, dig deeper", "No, wrap up now", "Look at something specific…" — and the time/cost of digging deeper. Clicking a reply posts it as a user message.\n- Answer: `;
+  p += {card:'a verdict card (tinted header, 56px shape glyph — octagon scam / triangle caution / check-circle legit — kicker, 1.65em headline, one-sentence plain answer)',
+        banner:'a full-width solid verdict banner in the status color with the shape glyph, headline and one plain sentence',
+        sentence:'the verdict written as a large plain-language sentence with an inline shape glyph (minimal chrome)'}[state.verdictStyle];
+  p += `, followed by the three independent indicators (verdict, confidence, ripeness — see below). Then equal-weight "What counts against it" / "What counts for it" cards with numbered citation chips, a "What to do now" numbered list, source pills, the snapshot caveat, message actions (Read aloud, Share with family, Copy, Helpful, More) and 3 follow-up suggestion chips.\n`;
+  p += `\nConfidence & ripeness (from the skills' rubrics — keep them independent of the verdict and of each other, never a composite):\n- Confidence = how well the evidence backs the finding: Low / Medium / High, drawn as a 3-segment meter with Low·Medium·High captions. Ripeness = would more research pay off: LOW / MEDIUM / HIGH, drawn as a 3-step segmented scale with the active step filled in the accent color, and a plain headline ("No, it's settled" / "Maybe, a loose end or two" / "Yes, likely to find more"). Each shows its one-line basis from the model output plus a "What does this mean?" definition; the original term stays as a small mono label.\n`;
+  if(state.live) p += `- While checking: a live "So far — these will change" row in the stage tracker (verdict "Still forming", confidence and ripeness with a dashed SO FAR tag), announced politely.\n`;
+  p += `- At the gate, ripeness drives the recommendation: HIGH → "Yes, dig deeper" is primary with a Recommended tag; MEDIUM → same button tagged Optional; LOW → "No, wrap up now" is primary and Recommended. The gate card shows the ripeness and confidence-so-far cards side by side, plus what digging could change ("could raise confidence to High").\n`;
+  p += `- In the answer: ${state.indStyle==='cards'?'three indicator cards with the basis visible, a "Was Medium at your call" trajectory line when a level changed since the gate, and a one-line note on why the three are scored separately':'a compact row of three pills (verdict glyph + label, "How sure: High" with a mini meter, "Dig more? Low · settled" with a 3-dot scale)'}.${state.layout==='split'?' In the split layout the chat shows the compact row and the report panel carries the full cards (marked "so far" until the check finishes).':''}\n`;
+  if(state.pin) p += `- Pin the compact indicator row under the header from the gate onward (with a "Jump to answer" button) so the answer never scrolls out of view.\n`;
+  if(state.hist) p += `- History items get a second line "Sure: High · Dig more: Low"; any finished check with HIGH ripeness gets a "Re-check" badge, because new information is likely.\n`;
+  p += `- Messages: ${state.msgStyle==='flat'?'Claude-style — user messages in a soft right-aligned bubble, assistant replies as un-boxed document text with a small shield avatar':'messenger-style bubbles — user bubbles filled with the accent color, assistant replies in bordered surface bubbles'}.\n`;
+  p += `- Composer: ${state.boxy?'12px':'24px pill'} radius, auto-growing textarea, "Add screenshot" chip, skill picker chip, "Worry" picker chip, mic (dictation) and a 44px round send button; disclaimer line under it.\n- Keep "Demo mode" honestly badged in the header when no API key is set.\n`;
+  const T=tokens();
+  p += `\nVisual tokens (map into udl.json so /theme still works): ${state.theme} theme, accent ${ACCENTS[state.accent].name} (${T.accent}), background ${T.bg}, sidebar ${T.side}, lines ${T.line}, text ${T.text}, secondary text ${T.muted}; status colors danger ${T.danger}, caution ${T.warn}, ok ${T.ok} — always paired with shape + word.`;
+  if(state.serif) p+=` Headlines in Georgia serif; body in Segoe UI Variable.`;
+  p += ` Base font ${state.size}px${state.size>16?' (scale every caption with it)':''}, ${state.density} spacing${state.hc?', high-contrast variant (stronger borders, darker secondary text)':''}.`;
+  if(state.device==='phone') p+=`\n\nPrioritize the phone layout: top bar with menu + new-check, history in a slide-in drawer, full-width composer above the home indicator, indicator cards stacked, and a "View full report" button opening a bottom sheet.`;
+  p += `\n\nAccessibility floor: thread is role="log" aria-live="polite"; tracker status and gate are announced; visible or sr-only labels on every control; ≥44px targets; 3px focus rings; text ≥4.5:1 incl. secondary; skip link + nav/main/aside landmarks; prefers-reduced-motion stops spinners and shimmer. Preserve the fairness mandate and keep verdict/confidence/ripeness as three independent indicators. Start with the mockup at docs/mockups/ui-redesign-chat-wave3.html as the visual reference.`;
+  document.getElementById('prompt').textContent=p;
+}
+
+/* ================= Controls ================= */
+function seg(id,key,opts){
+  const el=document.getElementById(id);
+  el.innerHTML=opts.map(([v,l])=>`<button data-v="${v}">${l}</button>`).join('');
+  el.onclick=e=>{const b=e.target.closest('button'); if(!b) return; let v=b.dataset.v; if(key==='size') v=+v; state[key]=v; clearPreset(); updateAll();};
+}
+seg('msgStyle','msgStyle',[['flat','Flat (Claude)'],['bubbles','Bubbles (messenger)']]);
+seg('verdictStyle','verdictStyle',[['card','Verdict card'],['banner','Solid banner'],['sentence','Plain sentence']]);
+seg('device','device',[['desktop','Desktop'],['phone','Phone']]);
+seg('theme','theme',[['light','Light'],['dark','Dark']]);
+seg('size','size',[['16','16 px'],['18','18 px'],['20','20 px']]);
+seg('indStyle','indStyle',[['cards','Three cards'],['row','Compact row']]);
+seg('density','density',[['compact','Compact'],['comfy','Comfortable'],['airy','Airy']]);
+seg('stage','stage',[['empty','New chat'],['checking','Checking'],['gate','Your call'],['verdict','Answer']]);
+document.getElementById('layouts').innerHTML=Object.entries(LAYOUTS).map(([k,l])=>`<button class="card-opt" data-v="${k}"><b>${l.name}</b><span>${l.desc}</span></button>`).join('');
+document.getElementById('layouts').onclick=e=>{const b=e.target.closest('button'); if(!b) return; state.layout=b.dataset.v; clearPreset(); updateAll();};
+document.getElementById('accents').innerHTML=Object.entries(ACCENTS).map(([k,a])=>`<button data-v="${k}" title="${a.name}" aria-label="${a.name}" style="background:${a.l}"></button>`).join('');
+document.getElementById('accents').onclick=e=>{const b=e.target.closest('button'); if(!b) return; state.accent=b.dataset.v; clearPreset(); updateAll();};
+['hc','serif','boxy','drawer','live','pin','hist'].forEach(k=>document.getElementById(k).onchange=e=>{state[k]=e.target.checked; if(k!=='drawer') clearPreset(); updateAll();});
+document.getElementById('scenario').onchange=e=>{state.scenario=e.target.value; updateAll();};
+let activePreset='Focus (default)';
+document.getElementById('presets').innerHTML=Object.keys(PRESETS).map(n=>`<button data-p="${n}">${n}</button>`).join('');
+document.getElementById('presets').onclick=e=>{const b=e.target.closest('button'); if(!b) return; Object.assign(state,PRESETS[b.dataset.p]); activePreset=b.dataset.p; updateAll();};
+function clearPreset(){activePreset=null;}
+frame.addEventListener('click',e=>{const b=e.target.closest('[data-view]'); if(!b) return; state.layout=b.dataset.view; clearPreset(); updateAll();});
+document.getElementById('copyBtn').onclick=async()=>{
+  const t=document.getElementById('prompt').textContent;
+  try{await navigator.clipboard.writeText(t);}catch(_){const r=document.createRange();r.selectNodeContents(document.getElementById('prompt'));const s=getSelection();s.removeAllRanges();s.addRange(r);document.execCommand('copy');}
+  const b=document.getElementById('copyBtn'); b.textContent='Copied!'; setTimeout(()=>b.textContent='Copy prompt',1400);
+};
+
+function syncControls(){
+  const mark=(id,v)=>document.querySelectorAll('#'+id+' button').forEach(b=>b.classList.toggle('on',b.dataset.v===String(v)));
+  mark('msgStyle',state.msgStyle);mark('verdictStyle',state.verdictStyle);mark('device',state.device);mark('theme',state.theme);
+  mark('size',state.size);mark('density',state.density);mark('stage',state.stage);mark('layouts',state.layout);mark('accents',state.accent);
+  document.querySelectorAll('#presets button').forEach(b=>b.classList.toggle('on',b.dataset.p===activePreset));
+  ['hc','serif','boxy','drawer','live','pin','hist'].forEach(k=>document.getElementById(k).checked=state[k]);
+  mark('indStyle',state.indStyle);
+  document.getElementById('scenario').value=state.scenario;
+  document.getElementById('drawerWrap').style.display=state.device==='phone'?'flex':'none';
+  const L=LAYOUTS[state.layout];
+  document.getElementById('notes').innerHTML=`<ul>${L.notes.map(n=>`<li>${n}</li>`).join('')}</ul><p style="margin:8px 0 0"><b>Trade-off:</b> ${L.trade}</p>`;
+}
+function updateAll(){syncControls();renderPreview();updatePrompt();}
+updateAll();
+</script>
+</body>
+</html>

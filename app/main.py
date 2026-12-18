@@ -10,7 +10,8 @@ API (all JSON unless noted):
 - GET/POST /api/models          GLM-5 family registry + runtime selection
 - POST /api/chat                one chat turn {mode, text, images?, conversation_id?}
 - GET  /api/conversations       recent conversations
-- GET  /api/conversations/{id}  full conversation (messages + sources)
+- GET  /api/history             checks + chats merged, newest first (?limit=50)
+- GET  /api/conversations/{id}  full conversation (messages + sources; assistant messages gain `sections`)
 - DELETE /api/conversations/{id}
 - GET  /api/wikis               Learning Center menu (scans content/wikis)
 - GET  /api/spas                SPA menu (scans content/spas — add/remove HTML
@@ -28,7 +29,8 @@ Staged Check v2 agent (jobs):
 - POST /api/jobs/{id}/gate      {decision: go|stop|document|custom, text?}
 - GET  /api/jobs/{id}/report    cumulative markdown report
 
-Pretty pages: / (company splash) · /home (landing) · /check · /chat · /quick · /learn · /apps · /theme · /models · /video.
+Pretty pages: / (company splash) · /home (landing) · /app (chat-first UI) · /quick · /learn · /apps · /theme · /models · /video.
+/check and /chat redirect (307) to /app; the old pages live on at /check/classic and /chat/classic.
 Mounts: /learn/wiki → content/wikis, /apps/spa → content/spas, then the static
 mount at / LAST so /api and the pretty routes win. If AGENT_TOKEN is set,
 mutating agent endpoints require the X-Auth-Token header.
@@ -50,16 +52,19 @@ from dotenv import load_dotenv
 load_dotenv(Path(__file__).parent / ".env")
 
 import httpx
-from fastapi import FastAPI, Header, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
+from fastapi import FastAPI, Header, HTTPException, Query, Request
+from fastapi.responses import (FileResponse, JSONResponse, PlainTextResponse,
+                               RedirectResponse, Response)
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 import agents
 import chatstore
 import features
+import indicators
 import jobs
 import orchestrator
+import report_sections
 import udl
 import zai
 
@@ -333,12 +338,15 @@ async def chat(chat_in: ChatIn, x_auth_token: str | None = Header(default=None))
                 raise HTTPException(504, zai.friendly_transport(e))
 
     chatstore.add_message(conv, "user", text or "(screenshots only)")
-    chatstore.add_message(conv, "assistant", reply, sources)
+    reply_indicators = indicators.from_reply(reply)
+    chatstore.add_message(conv, "assistant", reply, sources, reply_indicators)
 
     return {
         "conversation_id": conv["id"], "mode": mode, "turn": turn,
         "reply": reply, "sources": sources, "demo": demo,
         "turns_left": chatstore.MAX_TURNS - turn,
+        "indicators": reply_indicators,
+        "sections": report_sections.split(reply),
     }
 
 
@@ -366,12 +374,31 @@ async def conversations():
     return {"conversations": chatstore.list_conversations()}
 
 
+@app.get("/api/history")
+async def history(limit: int = Query(50, ge=1, le=200)):
+    """Staged checks and chats as one list, newest first (for the app's sidebar)."""
+    items = [{"kind": "check", "id": j["id"], "title": j["subject"], "created": j["created"],
+              "status": j["status"], "indicators": j["indicators"]}
+             for j in jobs.list_jobs(limit)]
+    items += [{"kind": "chat", "id": c["id"], "title": c["title"], "created": c["created"],
+               "status": "done", "indicators": c["indicators"]}
+              for c in chatstore.list_conversations(limit)]
+    # both stores stamp `created` as a UTC isoformat string, so it sorts lexically
+    items.sort(key=lambda i: i["created"] or "", reverse=True)
+    return {"items": items[:limit]}
+
+
 @app.get("/api/conversations/{cid}")
 async def conversation(cid: str):
     conv = chatstore.load(chatstore.safe_id(cid))
     if not conv:
         raise HTTPException(404, "no such conversation")
-    return conv
+    # A reopened chat renders the same sections as the live reply did. They are
+    # computed here, on read: the stored file never holds them.
+    messages = [{**m, "sections": report_sections.split(m.get("content") or "")}
+                if m.get("role") == "assistant" else m
+                for m in conv.get("messages", [])]
+    return {**conv, "messages": messages}
 
 
 @app.delete("/api/conversations/{cid}")
@@ -532,11 +559,11 @@ async def report(jid: str, x_auth_token: str | None = Header(default=None)):
 
 # ------------------------------------------------------------- pretty pages
 
-_PAGES = {"check": "check.html", "chat": "chat.html", "quick": "quick.html",
+_PAGES = {"check/classic": "check.html", "chat/classic": "chat.html", "quick": "quick.html",
           "learn": "learn.html", "apps": "apps.html", "theme": "theme.html",
           "models": "models.html", "video": "video.html", "map": "map.html",
           "price": "price.html", "home": "index.html"}
-_PAGE_FLAGS = {"check": "check", "chat": "chat", "quick": "quick",
+_PAGE_FLAGS = {"check/classic": "check", "chat/classic": "chat", "quick": "quick",
                "learn": "learning", "apps": "apps", "theme": None,
                "models": None, "video": "video", "map": None,
                "price": None, "home": None}
@@ -552,6 +579,27 @@ def _page(name: str):
 
 for _name in _PAGES:
     app.get(f"/{_name}", name=f"page-{_name}")(lambda _n=_name: _page(_n))
+
+
+# the chat-first UI: one shell for checks and chats, served while either
+# surface is effective (the app drives /api/jobs and /api/chat).
+@app.get("/app", name="page-app")
+async def app_page():
+    eff = features.effective()
+    if not (eff["check"] or eff["chat"]):
+        raise HTTPException(503, "the /app surface is disabled")
+    return FileResponse(STATIC / "app.html", media_type="text/html")
+
+
+# the old standalone pages now redirect (307, query kept) to the app; the
+# originals stay reachable at /check/classic and /chat/classic above.
+async def _redirect_to_app(request: Request):
+    query = request.url.query
+    return RedirectResponse("/app" + (f"?{query}" if query else ""), status_code=307)
+
+
+for _legacy in ("check", "chat"):
+    app.get(f"/{_legacy}", name=f"redirect-{_legacy}")(_redirect_to_app)
 
 
 # the company splash owns "/" (registered before the static mount, so it

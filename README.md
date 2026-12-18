@@ -30,8 +30,9 @@ notes; the operating characteristics are the same, plus the new surfaces).
 | Route | What it is |
 |---|---|
 | `/` | SaaS landing: sticky header, hero, auto-rotating phone-mockup carousel (4s, pause on hover, dots + arrows + keys), features, how-it-works, illustrative-labeled testimonials, email waitlist → flat file |
-| `/check` | The staged **rdw-scamshield-check-v2** agent (backup track's UI, now UDL-themed): vision intake → snap smoke test → triage/verify with gates as buttons |
-| `/chat` | **Multi-turn skill chat** — the three remaining skills (`rdw-product-dig`, `rdw-scamshield-recall-check-v2`, `rdw-scamshield-tea2-corpcheck`) with SKILL.md + references as the system prompt; replies drive the gates (`go` / direction / `stop`); conversation list, per-reply sources, turn cap |
+| `/app` | **The chat-first app** — the front door for checking. One conversation for the staged check and the three research-skill chats, with verdict, confidence and ripeness as three separate indicators. **Focus** is the default view; **Classic** adds a sidebar and **Report** a live report panel (from 1100 px wide; below that Report falls back to Classic with a "View full report" sheet, and phones offer Focus and Classic and open the report as a bottom sheet). Settings holds the reading size (16 / 18 / 20 px) and theme. `/check` and `/chat` redirect (307) here |
+| `/check/classic` | The original standalone staged **rdw-scamshield-check-v2** page (UDL-themed): vision intake → snap smoke test → triage/verify with gates as buttons |
+| `/chat/classic` | The original **multi-turn skill chat** page — the three remaining skills (`rdw-product-dig`, `rdw-scamshield-recall-check-v2`, `rdw-scamshield-tea2-corpcheck`) with SKILL.md + references as the system prompt; replies drive the gates (`go` / direction / `stop`); conversation list, per-reply sources, turn cap |
 | `/quick` | **Single-pass quick research** from the paste-ready prompts in `../zai-scamshield-prompts-2026-09/` (4 modes; verdict/confidence/ripeness as independent lines) |
 | `/learn` | **Learning Center** — menu of the research wikis (`research-us-consumer-dark-patterns-2026-09/wiki`, `research-ecommerce-seller-scam-wiki-2026-09/wiki`), served from `content/wikis/`. Wikis open in the same window inside the app frame (site nav + footer) and are themed by the UDL via a token bridge — `/theme` restyles them like every other page |
 | `/apps` | **Dynamic App Library** — menu built at request time from `content/spas/*.html`; drop in or remove any single-page app and the menu reflects it on next load (no restart) |
@@ -70,9 +71,12 @@ app/
   jobs.py          job store + cumulative report files
   cli.py           status + the 64-check expected-vs-actual verify suite
   smoke_test.py    the staged-agent API suite (27 checks)
-  static/          landing, check, chat, quick, learn, apps, theme + shared
-                   app.css/app.js (nav, flags, markdown via marked+DOMPurify
-                   SRI-pinned, canvas image downscale)
+  static/          landing, quick, learn, apps, theme, the classic check and
+                   chat pages + shared app.css/app.js (nav, flags, markdown
+                   via marked+DOMPurify SRI-pinned, canvas image downscale)
+  static/app.html  the chat-first /app shell; its ES modules (no build step)
+  static/app/      and styles live in static/app/ (main, shell, check-flow,
+                   chat-flow, indicators-view, report-panel, ...)
   content/
     skills/        4 rdw-* skills (check-v2 feeds the staged track; the other
                    3 feed chat)
@@ -102,6 +106,10 @@ PYTHONIOENCODING=utf-8 .venv/Scripts/python -c "import smoke_test; smoke_test.ma
   Cleans up its own demo data. On a LIVE server the credit-spending
   sections report SKIP instead of running.
 - `smoke_test.py` — the original 27-check staged-agent API suite.
+- UI tests (dev only, `requirements-dev.txt`; demo mode, temp `DATA_DIR`, never z.ai):
+  `cd app && .venv/Scripts/python -m pytest tests -q` (API tests plus the
+  Playwright e2e suite for `/app`, including the responsive and
+  accessibility sweep) and `node --test tests/js/` (the front-end modules).
 
 Status (2026-09-20): `cli.py verify` **71/71 PASS** (demo server; 50/50 of
 the non-credit checks against a live server), `smoke_test.py`

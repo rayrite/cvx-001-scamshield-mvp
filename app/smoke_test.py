@@ -115,9 +115,9 @@ def main():
     check("list has jobs", len(lst) >= 2 and all("id" in x and "status" in x for x in lst))
 
     # --- static UI -----------------------------------------------------------------
-    ui = c.get(f"{BASE}/")
+    ui = c.get(f"{BASE}/home")
     check("landing served", ui.status_code == 200 and "Before you click buy" in ui.text)
-    ui2 = c.get(f"{BASE}/check")
+    ui2 = c.get(f"{BASE}/check/classic")   # /check now redirects to the /app shell
     check("check page served", ui2.status_code == 200 and "Start check" in ui2.text)
 
     print()

@@ -70,8 +70,9 @@ async function readImages(fileList, max) {
    restore the rows below to bring the buttons back). */
 const NAV = [
   ["/learn",   "Learn",   "learning"],
-  ["/check",   "Check",   "check"],
-  ["/chat",    "Chat",    "chat"],
+  // the chat-first app: checks and chats in one place. /check and /chat redirect here and the
+  // old pages live on under /check/classic and /chat/classic, so Check stays lit on all of them
+  ["/app",     "Check",   ["check", "chat"], ["/check", "/chat"]],
   ["/quick",   "Quick",   "quick"],
   // ["/apps",    "Apps",    "apps"],
   // ["/video",   "Video",   "video"],
@@ -185,11 +186,13 @@ async function siteHeader() {
   if (!host) return;
   let eff = {}, demo = null;
   try { eff = (await api("/api/features")).effective; } catch { /* show all */ }
-  const links = NAV.filter(([, , flag]) => !flag || eff[flag] !== false)
-    .map(([href, label]) => {
-      const active = location.pathname === href ||
-        (href !== "/home" && location.pathname.startsWith(href))
-          ? " class=\"active\"" : "";
+  // a flag may be a list: the entry shows while any of its surfaces is on
+  const shown = flag => !flag || [].concat(flag).some(f => eff[f] !== false);
+  const within = (path, base) => path === base || path.startsWith(base + "/");
+  const links = NAV.filter(([, , flag]) => shown(flag))
+    .map(([href, label, , also = []]) => {
+      const active = [href, ...also].some(base => within(location.pathname, base))
+        ? " class=\"active\"" : "";
       return `<a href="${href}"${active}>${label}</a>`;
     }).join("");
   host.innerHTML = `<header class="site"><div class="wrap">
